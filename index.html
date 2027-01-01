@@ -21,7 +21,7 @@ main{padding:14px 16px 60px;max-width:980px;margin:0 auto}
 .stem{font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:6px;line-height:1.6}
 @media(max-width:560px){.opts{grid-template-columns:1fr}.paper{padding:20px 16px!important}}
-.fig{max-width:420px;width:100%}.fig svg{max-width:100%;height:auto;display:block;margin:8px 0}
+.fig{max-width:420px;width:100%}.fig svg{max-width:100%;height:auto;display:block;margin:8px 0;background:#fff;fill:#111;stroke:#111;stroke-width:2;font-family:serif}.fig svg text{stroke:none}
 select,input,textarea{padding:8px;border:1px solid #c9d2e0;border-radius:7px;font-size:15px;background:#fff;max-width:100%}
 textarea{width:100%}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
@@ -785,7 +785,9 @@ function loadImg(src){return new Promise(res=>{const img=new Image();
  img.onload=()=>res(img);img.onerror=()=>res(null);img.src=src;});}
 function svgImage(svg){return new Promise(res=>{const img=new Image();
  img.onload=()=>res(img);img.onerror=()=>res(null);
- img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);});}
+ let full=svg.includes("xmlns")?svg:svg.replace("<svg",'<svg xmlns="http://www.w3.org/2000/svg" width="420" height="320"');
+ full=full.replace(/<svg([^>]*)>/,'<svg$1><style>svg{fill:#111;stroke:#111;stroke-width:2;font-family:serif;background:#fff}text{stroke:none}</style>');
+ img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(full);});}
 function wrapText(ctx,text,maxW){const lines=[];
  for(const para of String(text).split("\n")){let line="";
   for(const ch of para){if(ctx.measureText(line+ch).width>maxW&&line){lines.push(line);line=ch;}else line+=ch;}

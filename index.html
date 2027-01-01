@@ -245,7 +245,7 @@ function normQ(q, bookMap) {
     type: q.type || q["题型"], diff: q.diff != null ? q.diff : q["难度"],
     stem: q.stem || q["题干"] || "",
     off: !!(q.off || q["状态"]),
-    noFig: /如图/.test(q.stem || q["题干"] || "") && !(q.svg || q["配图SVG"]),
+    noFig: /如图|下图|图中|图示/.test(q.stem || q["题干"] || "") && !(q.svg || q["配图SVG"]),
     raw: q
   };
 }
@@ -349,7 +349,17 @@ function matchQuestions(base, bank, dict, opts) {
     if (exclude.has(q.id) || q.off) continue;
     if (!opts.allowCrossStage && q.stage !== bq.stage) continue;
     if (opts.usableOnly !== false && q.noFig) continue;
-    if (bq.stem && q.stem && stemSim(bq.stem, q.stem) > 0.85) continue; /* 近重复题不配 */
+    if (bq.stem && q.stem && stemSim(bq.stem, q.stem) > 0.80) continue; /* 近重复题不配 */
+    if (Math.abs((q.diff || 2) - (bq.diff || 2)) > 1) continue; /* 难度差硬卡 */
+    { /* 进度硬卡:候选最早册>原题册排除;同细知识点超一册例外(最终封顶1道) */
+      const ord = BOOK_ORDER[bq.stage] || [];
+      const bi = (baseBooks || []).map(b => ord.indexOf(b)).filter(i => i >= 0);
+      const qi = (q.books || []).map(b => ord.indexOf(b)).filter(i => i >= 0);
+      if (bi.length && qi.length && Math.min(...qi) > Math.min(...bi)) {
+        if (!(q.point === bq.point && Math.min(...qi) === Math.min(...bi) + 1)) continue;
+        q._future = true;
+      }
+    }
     const qTopics = topicsOfQuestion({ ...q, _nq: q, topics: raw.topics }, dict);
     const shared = qTopics.filter(t => baseTopics.includes(t));
     const exactPoint = bq.point && normPoint(q.point) === normPoint(bq.point);
@@ -388,14 +398,19 @@ function matchQuestions(base, bank, dict, opts) {
       _tie: hashSeed(String(q.id), opts.seed || 0) });
   }
   const picks = [], summary = {};
+  let futureCnt = 0;
   for (const lv of ["L1", "L1b", "L2", "L3", "L4", "L5"]) {
     if (picks.length >= count) break;
     const arr = tiers[lv].sort((a, b) => b.score - a.score || a._tie - b._tie);
     for (const p of arr) {
       if (picks.length >= count) break;
+      if (p.nq._future && futureCnt >= 1) continue;
+      if (picks.some(k => stemSim(k.nq.stem, p.nq.stem) > 0.85)) continue; /* picks间近重复去重 */
+      if (p.nq._future) { futureCnt++; p.future = true; p.reason += "（超前一册·同细知识点，慎用）"; }
       picks.push(p); summary[lv] = (summary[lv] || 0) + 1;
     }
   }
+  picks.sort((a, b) => ((a.future ? 1 : 0) - (b.future ? 1 : 0)) || ((a.nq.diff || 2) - (b.nq.diff || 2)));
   for (const p of picks) delete p._tie;
   return { picks, summary, degraded: picks.some(p => p.level === "L4" || p.level === "L5"),
            baseTopics, poolSizes: Object.fromEntries(Object.entries(tiers).map(([k, v]) => [k, v.length])) };
@@ -425,7 +440,7 @@ const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);
 const origImg=q=>q.figImg||q.img||"";
 const isElectronic=q=>q.mode==="electronic"||(!!q.stem&&!!origImg(q));
 const needsFig=q=>!!origImg(q)&&(!q.stem||/如图|下图|图中|图示/.test(q.stem));
-const noFig=q=>/如图/.test(q.stem||"")&&!q.svg&&!origImg(q),usable=q=>!q.off&&!noFig(q);
+const noFig=q=>/如图|下图|图中|图示/.test(q.stem||"")&&!q.svg&&!origImg(q),usable=q=>!q.off&&!noFig(q);
 /* ===== 粗粒度专题映射（可复用配置：协调者合并新题后重跑 build.py 即按此规则自动归专题，无需改数据文件）
    规则字段：n=专题名 s=学段 cat=扫描/自补时默认知识点类 cats=知识点类直接命中 req=point/stem关键词命中的知识点类范围
    pk=细知识点关键词 sk=题干关键词 pany=细知识点关键词(不限知识点类) excl=排除词 alias=搜索别名 special=特殊规则
@@ -479,6 +494,8 @@ const TOPIC_ORDER=["数与式综合","方程综合","不等式综合","集合逻
 const FALLBACK_CAT={"几何":"几何综合","方程与不等式":"方程综合","函数":"函数综合","数与式":"数与式综合","统计与概率":"统计概率综合",
  "三角函数":"锐角三角函数","集合逻辑":"集合逻辑综合","导数":"导数综合","三角":"三角函数综合","数列":"数列综合","不等式":"不等式综合",
  "向量":"向量综合","复数":"复数综合","立体几何":"立体几何综合","解析几何":"解析几何综合","概率统计":"统计概率综合"};
+const TOPIC_MIN_BOOK={"初中":{"数与式综合":0,"方程综合":0,"线段与角综合":0,"相交线平行线":0,"图形变换":0,"统计概率综合":1,"不等式综合":2,"一次函数综合":2,"函数综合":2,"三角形综合":2,"全等综合":2,"勾股定理":2,"坐标系综合":2,"反比例函数综合":3,"四边形综合":3,"二次函数综合":4,"相似综合":4,"圆综合":4,"锐角三角函数":5},
+"高中":{"集合逻辑综合":0,"函数综合":0,"三角函数综合":0,"不等式综合":0,"解三角形":1,"向量综合":1,"平面向量":1,"复数综合":1,"立体几何综合":1,"统计概率综合":1,"图形变换":1,"空间向量":2,"解析几何综合":2,"数列综合":3,"导数综合":3}};
 const _topicCache=new Map();
 function invalidateTopic(q){for(const k of[..._topicCache.keys()])if(k.startsWith(q.id+"|"))_topicCache.delete(k);}
 function topicsOf(q){const key=q.id+"|"+q.cat+"|"+q.point+"|"+(q.topic||"")+"|"+(q.tags||[]).join(",");
@@ -496,6 +513,11 @@ function topicsOf(q){const key=q.id+"|"+q.cat+"|"+q.point+"|"+(q.topic||"")+"|"+
   if(t.pany&&t.pany.some(k=>(q.point||"").includes(k)))m=true;
   if(m&&!out.includes(t.n))out.push(t.n);}
  if(!out.length)out.push(FALLBACK_CAT[q.cat]||"综合其他");
+ /* 浙教版/人教A版册次过滤:专题首学册晚于题目册次的不挂(如八上不挂圆/四边形) */
+ const _ord=booksOf(q.stage).filter(b=>b!=="中考卷"&&b!=="高考卷");
+ const _bi=(q.books||[]).map(b=>_ord.indexOf(b)).filter(i=>i>=0);
+ if(_bi.length){const _min=Math.min(..._bi),_tm=TOPIC_MIN_BOOK[q.stage]||{};
+  const _f=out.filter(t=>_tm[t]==null||_tm[t]<=_min);out.length=0;out.push(...(_f.length?_f:[q.stage==="初中"?"几何综合":"综合其他"]));}
  out.sort((a,b)=>TOPIC_ORDER.indexOf(a)-TOPIC_ORDER.indexOf(b));
  _topicCache.set(key,out);return out;}
 function topicDef(name,stage){return TOPICS.find(t=>t.n===name&&(t.s==="both"||t.s===stage))||TOPICS.find(t=>t.n===name);}
@@ -581,9 +603,12 @@ function qCard(q){return `<div class="card">
  ${q.custom?`<button class="btn" onclick="reclassifySaved('${q.id}')">改判专题</button>`:""}</div></div>`;}
 
 function detail(id){const q=byId.get(id);if(!q)return;
+ const isBank=!q.custom;
  $("#modalBody").innerHTML=`<div class="row" style="justify-content:space-between"><b>题目详情</b>
  <button class="btn" onclick="document.querySelector('#modal').style.display='none'">关闭</button></div>${qCard(q)}
- <div class="ans">答案：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}\n来源：${esc(q.src)}${q.link?"\n出处："+esc(q.link):""}</div>`;
+ <div class="ans">${isBank?"题库解析":"答案"}：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}${q.solveSource==="ai-confirmed"?"\n（AI解答·老师已确认）":""}\n来源：${esc(q.src)}${q.link?"\n出处："+esc(q.link):""}</div>
+ ${q.custom&&q.stem?(q.aiSolve?solveCardHTML(q.aiSolve,"saved:"+q.id)
+   :`<div class="row"><button class="btn" onclick="solveRegen('saved:${q.id}')">AI解答</button>${dsKey()?"":'<span class="meta">未填 DeepSeek Key，暂无自动解答（去设置填 Key）</span>'}</div>`):""}`;
  $("#modal").style.display="block";}
 $("#modal").onclick=e=>{if(e.target.id==="modal")e.target.style.display="none";};
 function addWrong(id){if(store.wrongs[id]){toast("已在错题本");return;}
@@ -592,7 +617,7 @@ function addWrong(id){if(store.wrongs[id]){toast("已在错题本");return;}
 function scanButtons(dest){return `<div class="scanbig">
  <button onclick="pickScan('${dest}',true)">📷 拍照扫描</button>
  <button class="alt" onclick="pickScan('${dest}',false)">🖼 选图片</button></div>
- <p class="meta">拍试卷或选照片，手指画框选定题目，一页可框多道；框完自动识别成电子版并判定专题，核对改字即可，不用打字。</p>`;}
+ <p class="meta">画框选题目，可多道。</p>`;}
 function vRecord(){$("#main").innerHTML=`<h3>录错题</h3>${scanButtons("wrong")}
  <div class="ctl"><div class="lab">或从题库选：先选册次 / 专题，或直接搜</div>${stageBookChips(R,"setR")}
  <input class="search" type="search" placeholder="搜专题或题目，如：三角形综合" value="${esc(R.kw)}" oninput="R.kw=this.value;renderRecDyn()">
@@ -617,41 +642,64 @@ function matchSimilar(base,n){
    {id:base.id,stage:base.stage,books:base.books,cat:base.cat,point:base.point,
     topic:topicsOf(base)[0],tags:topicsOf(base).slice(1),type:base.type,diff:base.diff,stem:base.stem||""},
    bank,window.KNOWLEDGE_DICT,{count:n,excludeIds:[...done],seed:store.papers.length});
+  /* 硬卡:下架/无图/难度差>1/超进度(同细知识点超一册除外,最多1道排最后)/picks近重复 */
+  const bi=bookIdx(base.stage,base.books);let fut=0;const kept=[];
+  for(const pk of r.picks){const q=pk.q;
+   if(!usable(q)||Math.abs((q.diff||2)-(base.diff||2))>1)continue;
+   const qi=bookIdx(q.stage,q.books);
+   if(bi!=null&&qi!=null&&qi>bi){if(!(q.point===base.point&&qi===bi+1&&fut<1))continue;fut++;pk.future=true;pk.reason+="（超前一册·同细知识点，慎用）";}
+   if(kept.some(k=>stemSimJS(k.q.stem,q.stem)>0.85))continue;
+   kept.push(pk);}
+  kept.sort((a,b)=>((a.future?1:0)-(b.future?1:0))||((a.q.diff||2)-(b.q.diff||2)));
+  const nn=kept.length;
+  kept.forEach((pk,i)=>{pk.band=pk.future?"提升":(i<Math.round(nn*0.3)?"巩固":(i<nn-Math.round(nn*0.3)?"同级":"提升"));
+   pk.reason=pk.band+"·"+pk.reason;});
+  r.picks=kept;
+  r.summary={};kept.forEach(pk=>r.summary[pk.level]=(r.summary[pk.level]||0)+1);
+  r.degraded=kept.some(pk=>pk.level==="L4"||pk.level==="L5");
+  r.shortage=nn<n?"对症题仅"+nn+"道（目标"+n+"道），未凑数，题库待补。":"";
   return r;
  }
  const pool=Q.filter(q=>q.id!==base.id&&q.stage===base.stage&&usable(q));
  const bt=topicsOf(base),score=q=>(q.point===base.point?100:0)+topicsOf(q).filter(t=>bt.includes(t)).length*60+(q.cat===base.cat?40:0)+(q.type===base.type?20:0)-Math.abs(q.diff-base.diff)*3;
- const picks=pool.sort((a,b)=>score(b)-score(a)).slice(0,n).map(q=>({q:q,level:"L?",levelName:"旧算法",reason:"判定词典未加载，旧版相似度配题"}));
- return {picks:picks,summary:{},degraded:false};}
+ const picks=pool.sort((a,b)=>score(b)-score(a)).slice(0,n).map(q=>({q:q,level:"L?",levelName:"旧算法",band:"同级",reason:"同级·判定词典未加载，旧版相似度配题"}));
+ return {picks:picks,summary:{},degraded:false,shortage:picks.length<n?"对症题仅"+picks.length+"道，未凑数。":""};}
 
 let curPaper=null,_makingPaper=false;
 async function makePaper(baseId,count){const base=byId.get(baseId);if(!base||_makingPaper)return;count=count||10;
  _makingPaper=true;
  try{
-  let sims=null,dsNote="",summary={},degraded=false;
-  const need=count>10?count-1:10; /* 默认 DeepSeek 挑10道真题（+原题共11题）；选15/20时按总数-1挑 */
-  if(dsKey()){
-   toast("DeepSeek 精准配题中：判定细知识点→预筛30道候选→挑"+need+"道…");
+  let sims=null,dsNote="",summary={},degraded=false,shortage="";
+  const need=count>10?count-1:10;
+  if(dsKey()&&base.stem){
+   toast("DeepSeek 配题中…");
    try{
-    let finePoint=base.point||topicsOf(base)[0]||"",keywords=base.dsKeywords||(base.classify&&base.classify.keywords)||[];
-    if(base.stem&&!(base.classify&&base.classify.source==="deepseek")){
-     const r=await dsClassify(base.stem+"\n"+(base.options||[]).join("\n"),base.stage);
-     finePoint=r.finePoint;keywords=r.keywords;
-     dsNote="DeepSeek 判定："+r.book+" · "+r.topic+" · 细知识点「"+r.finePoint+"」；";}
-    const picked=await dsPick(base,finePoint,keywords,need);
-    sims=picked.picks;
-    dsNote+="已按细知识点关键词（"+picked.keywords.join("、")+"）预筛 "+picked.candidateCount+
-     " 道候选，DeepSeek 挑 "+sims.length+" 道真题排序（只挑真题不编题）"+
-     (picked.filled?"，其中 "+picked.filled+" 道为候选顺序补齐":"")+"。配题理由见答案版。";
+    /* 题库题信任标注不重判;自补/扫描题用已存判定或重新判定 */
+    let cls=null;
+    if(!base.custom){
+     cls=await dsClassify(base.stem+"\n"+(base.options||[]).join("\n"),base.stage,
+      {stage:base.stage,books:base.books,topics:topicsOf(base),point:base.point,type:base.type,diff:base.diff});
+     dsNote="题库标注："+(base.books||[]).join("/")+" · "+topicsOf(base).join("/")+" · 「"+base.point+"」；核心子技能「"+cls.coreSkill+"」；";
+    }else if(base.classify&&base.classify.coreSkill){
+     cls={finePoint:base.point,coreSkill:base.classify.coreSkill,
+      coreKeywords:base.classify.coreKeywords||base.dsKeywords||[],genericKeywords:base.classify.genericKeywords||[]};
+     dsNote="核心子技能「"+cls.coreSkill+"」；";
+    }else{
+     cls=await dsClassify(base.stem+"\n"+(base.options||[]).join("\n"),base.stage);
+     dsNote="DeepSeek 判定："+cls.book+" · "+cls.topic+" · 「"+cls.finePoint+"」；核心子技能「"+cls.coreSkill+"」；";}
+    const picked=await dsPick(base,cls,need);
+    sims=picked.picks;shortage=picked.shortage||"";
+    dsNote+="预筛 "+picked.candidateCount+" 道候选，挑 "+sims.length+" 道"+(picked.filled?"（含规则补齐 "+picked.filled+" 道）":"")+"。理由见答案版。";
     summary={DS:sims.length};
    }catch(e){sims=null;dsNote="DeepSeek 配题失败（"+e.message+"），已降级原规则配题，未用DeepSeek。";}
-  }else dsNote="未填 DeepSeek Key，已用原规则配题，未用DeepSeek（去「设置」填 Key 可精准配题）。";
-  if(!sims){const r=matchSimilar(base,count-1);sims=r.picks;summary=r.summary;degraded=r.degraded;}
-  const reasons={},levels={};
-  sims.forEach(pk=>{reasons[pk.q.id]=pk.levelName+"："+pk.reason;levels[pk.q.id]=pk.level;});
+  }else if(!base.stem)dsNote="图片题·按专题配题，未做细知识点对症（转电子版后可精准配题）。";
+  else dsNote="未填 DeepSeek Key，已用原规则配题，未用DeepSeek（去「设置」填 Key）。";
+  if(!sims){const r=matchSimilar(base,need);sims=r.picks;summary=r.summary;degraded=r.degraded;shortage=r.shortage||"";}
+  const reasons={},levels={},bands={};
+  sims.forEach(pk=>{reasons[pk.q.id]=pk.levelName+"："+pk.reason;levels[pk.q.id]=pk.level;bands[pk.q.id]=pk.band||"同级";});
   curPaper={id:"P"+Date.now(),date:today(),baseId:baseId,ids:[baseId].concat(sims.map(pk=>pk.q.id)),
-   reasons:reasons,levels:levels,summary:summary,degraded:degraded,dsNote:dsNote,graded:false};
-  if(degraded)toast("题库暂无足够同专题题，已降级配题，答案版会标注层级");
+   reasons:reasons,levels:levels,bands:bands,shortage:shortage,summary:summary,degraded:degraded,dsNote:dsNote,graded:false};
+  if(shortage)toast(shortage);
   store.papers.unshift(curPaper);store.papers=store.papers.slice(0,50);save();view="paper";renderNav();vPaper();
  }finally{_makingPaper=false;}}
 function pickBalanced(pool,count){const a=pool.slice();
@@ -667,7 +715,18 @@ function makeTopicPaper(label,pool,count){const usablePool=pool.filter(usable);
  toast("已按「"+label+"」组卷 "+picked.length+" 题");}
 function makeFilteredPaper(){makeTopicPaper(F.topic||F.kw||(F.book||F.stage)+"综合",filtered(),F.count);}
 function paperQs(p){return p.ids.map(id=>byId.get(id)).filter(Boolean);}
-function sections(qs){const order=["选择","多选","填空","解答"],
+function sections(qs,paper){
+ if(paper&&paper.bands&&Object.keys(paper.bands).length){
+  let n=0;const out=[];
+  const base=qs.filter(q=>q.id===paper.baseId),rest=qs.filter(q=>q.id!==paper.baseId);
+  if(base.length)out.push({title:"原题",items:base.map(q=>({q:q,no:++n,band:"原题"}))});
+  for(const band of ["巩固","同级","提升"]){
+   const g=rest.filter(q=>(paper.bands[q.id]||"同级")===band);
+   if(g.length)out.push({title:band+"（"+g.length+"题）",items:g.map(q=>({q:q,no:++n,band:band}))});}
+  const other=rest.filter(q=>!["巩固","同级","提升"].includes(paper.bands[q.id]||"同级"));
+  if(other.length)out.push({title:"其他题",items:other.map(q=>({q:q,no:++n,band:""}))});
+  return out;}
+ const order=["选择","多选","填空","解答"],
  names={"选择":"一、选择题","多选":"二、多选题","填空":"三、填空题","解答":"四、解答题"};
  let n=0;const out=[];
  for(const t of order){const g=qs.filter(q=>q.type===t);if(!g.length)continue;
@@ -678,12 +737,12 @@ function sections(qs){const order=["选择","多选","填空","解答"],
 function shortSrc(q){return q.short?"（"+q.short+"）":"";}
 function paperHTML(p,answer){return `<div class="paper"><h1>数学${p.topic?esc(p.topic):"错题举一反三"}${answer?"答案解析":"练习卷"}</h1>
  <div class="head">姓名：______　班级：______　学号：______　日期：______　得分：______</div>
- ${sections(paperQs(p)).map(s=>`<h2>${s.title}</h2>`+s.items.map(it=>{const q=it.q;return `
-  <div class="pq">${it.no}. ${esc(q.stem||"")}${esc(shortSrc(q))}</div>
+ ${sections(paperQs(p),p).map(s=>`<h2>${s.title}</h2>`+s.items.map(it=>{const q=it.q;return `
+  <div class="pq">${it.no}. ${it.band&&it.band!=="原题"?"【"+it.band+"】":""}${esc(q.stem||"")}${esc(shortSrc(q))}</div>
   ${needsFig(q)?`<img class="imgq" src="${origImg(q)}" alt="扫描题目">`:""}
   ${q.svg?`<div class="fig">${q.svg}</div>`:""}
   ${optionsHTML(q)}
-  ${answer?`<div class="ans">答案：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}</div>
+  ${answer?`<div class="ans">答案：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}${q.solveSource==="ai-confirmed"?"\n（AI解答·老师已确认）":""}</div>
    ${p.reasons&&p.reasons[q.id]?`<div class="reason">配题理由：${esc(p.reasons[q.id])}</div>`:""}
    ${answer&&origImg(q)&&q.stem&&!needsFig(q)?`<details class="orig"><summary>扫描原图</summary><img class="imgq" src="${origImg(q)}" alt="扫描原图"></details>`:""}`
    :(q.type==="解答"?'<div class="space2"></div>':q.type==="填空"?'<div class="space"></div>':"")}`;}).join("")).join("")}
@@ -696,6 +755,7 @@ function vPaper(){if(!curPaper&&store.papers.length)curPaper=store.papers[0];
  <div id="paperDyn"></div></div></div>
  <div class="card"><b>按错题举一反三</b><div id="wrongPick"></div></div>
  ${curPaper&&curPaper.dsNote?`<div class="${curPaper.dsNote.includes("未用DeepSeek")?"warnbox":"okbox"}">${esc(curPaper.dsNote)}</div>`:""}
+ ${curPaper&&curPaper.shortage?`<div class="warnbox">${esc(curPaper.shortage)}</div>`:""}
  ${curPaper&&curPaper.degraded?'<div class="warnbox">⚠️ 本卷配题已降级（题库同专题/同大类题不足，含 L4/L5 兜底题），每题层级见答案版「配题理由」，学生卷不印。</div>':""}
  ${curPaper&&curPaper.summary&&Object.keys(curPaper.summary).length?`<div class="meta">配题层级：${Object.entries(curPaper.summary).map(e=>e[0]+"×"+e[1]).join("、")}（L1 精准 → L5 兜底）</div>`:""}
  ${curPaper?`<div class="row noprint"><button class="btn primary" onclick="exportPDF(false)">导出试卷 PDF</button>
@@ -743,8 +803,8 @@ async function exportPDF(answer){if(!curPaper)return;toast("正在生成 PDF…"
  newPage();
  text("数学错题举一反三"+(answer?"答案解析":"练习卷"),40,true,"c");y+=8;
  text("姓名：______　班级：______　学号：______　日期：______　得分：______",27,false,"c");y+=16;
- for(const s of sections(paperQs(curPaper))){y+=12;text(s.title,31,true);
-  for(const it of s.items){const q=it.q;text(it.no+". "+(q.stem||"")+shortSrc(q),29);
+ for(const s of sections(paperQs(curPaper),curPaper)){y+=12;text(s.title,31,true);
+  for(const it of s.items){const q=it.q;text(it.no+". "+(it.band&&it.band!=="原题"?"【"+it.band+"】":"")+(q.stem||"")+shortSrc(q),29);
    if(needsFig(q)){const img=await loadImg(origImg(q));
     if(img&&img.width){let w=Math.min(CW,img.width*1.6),h=w*img.height/img.width;
      if(h>1050){h=1050;w=h*img.width/img.height;}
@@ -758,7 +818,7 @@ async function exportPDF(answer){if(!curPaper)return;toast("正在生成 PDF…"
       ctx.fillText(q.options[i],M,y+29);
       if(q.options[i+1])ctx.fillText(q.options[i+1],M+CW/2,y+29);y+=45;}}
     else q.options.forEach(o=>text(o,29));}
-   if(answer){text("答案："+(q.answer||"（未填）"),27,true);if(q.analysis)text("解析："+q.analysis,27);
+   if(answer){text("答案："+(q.answer||"（未填）"),27,true);if(q.analysis)text("解析："+q.analysis+(q.solveSource==="ai-confirmed"?"（AI解答·老师已确认）":""),27);
     if(curPaper.reasons&&curPaper.reasons[q.id])text("配题理由："+curPaper.reasons[q.id],24);
     if(origImg(q)&&q.stem&&!needsFig(q)){text("扫描原图：",24);
      const oimg=await loadImg(origImg(q));
@@ -843,7 +903,7 @@ function vWrong(){const ws=Object.values(store.wrongs).sort((a,b)=>a.next<b.next
   ${q.custom&&origImg(q)&&!isElectronic(q)?`<button class="btn" onclick="convertToElectronic('${q.id}')">转电子版</button>`:""}
   ${q.custom?`<button class="btn" onclick="reclassifySaved('${q.id}')">改判专题</button>`:""}</div></div>`;}).join("")
   :'<p class="meta">还没有错题。</p>');}
-let AD={stem:"",opts:"",ans:"",src:"",ana:"",point:"",dsKeywords:[],dsNote:"",autoStem:""};
+let AD={stem:"",opts:"",ans:"",src:"",ana:"",point:"",dsKeywords:[],coreSkill:"",coreKeywords:[],genericKeywords:[],diffEstimate:2,dsNote:"",autoStem:"",aiSolve:null};
 function syncAD(){const g=id=>{const e=$(id);return e?e.value:"";};
  if($("#aStem")){AD.stem=g("#aStem");AD.opts=g("#aOpts");AD.ans=g("#aAns");AD.src=g("#aSrc");AD.ana=g("#aAna");AD.point=g("#aPoint");}}
 async function dsClassifyManual(auto){
@@ -851,33 +911,39 @@ async function dsClassifyManual(auto){
  if(!stem){if(!auto)toast("先填题干再判定");return;}
  if(auto&&AD.autoStem===stem)return;AD.autoStem=stem;
  const text=stem+"\n"+AD.opts;
- if(dsKey()){AD.dsNote="DeepSeek 判定中…";vAdd();
-  try{const r=await dsClassify(text,A.stage);
-   A.stage=r.stage;A.book=r.book;A.topic=r.topic;A.type=r.type;
-   AD.point=r.finePoint;AD.dsKeywords=r.keywords;
-   AD.dsNote="DeepSeek 判定："+r.book+" · "+r.topic+" · 细知识点「"+r.finePoint+"」（置信度 "+r.confidence+"，可改选专题/改细知识点）";
-  }catch(e){const r=classifyText(text,A.stage,"",A.type);
+ if(dsKey()){AD.dsNote="DeepSeek 判定+解答中…";AD.aiSolve=null;vAdd();
+  const optsArr=AD.opts.split("\n").map(x=>x.trim()).filter(Boolean);
+  const [rc,rs]=await Promise.allSettled([dsClassify(text,A.stage),dsSolve(stem,optsArr,A.stage,A.type,AD.ans)]);
+  if(rc.status==="fulfilled"){const r=rc.value;
+   A.stage=r.stage;A.book=r.book;A.topic=r.topic;A.type=r.type;A.diff=r.diffEstimate||A.diff;
+   AD.point=r.finePoint;AD.dsKeywords=r.keywords;AD.coreSkill=r.coreSkill;
+   AD.coreKeywords=r.coreKeywords;AD.genericKeywords=r.genericKeywords;AD.diffEstimate=r.diffEstimate;
+   AD.dsNote="DeepSeek 判定："+r.book+" · "+r.topic+" · 「"+r.finePoint+"」（置信度 "+r.confidence+"，可改）";
+  }else{const r=classifyText(text,A.stage,"",A.type);
    if(r){A.topic=r.topic;A.book=r.book;AD.point=r.finePoint;}
-   AD.dsNote="DeepSeek 判定失败（"+e.message+"），已降级规则判定，未用DeepSeek";}
+   AD.dsNote="DeepSeek 判定失败（"+rc.reason.message+"），已降级规则判定，未用DeepSeek";}
+  AD.aiSolve=rs.status==="fulfilled"?rs.value:{error:rs.reason.message};
  }else{const r=classifyText(text,A.stage,"",A.type);
   if(r){A.topic=r.topic;A.book=r.book;AD.point=r.finePoint;}
+  AD.aiSolve=null;
   AD.dsNote=r?"未填 DeepSeek Key，规则判定（未用DeepSeek）："+r.book+" · "+r.topic+" · 「"+r.finePoint+"」":"未填 DeepSeek Key 且规则未判定（未用DeepSeek），请手选专题";}
  vAdd();}
-function dsAutoManual(){if(dsKey())dsClassifyManual(true);}
+function dsAutoManual(){dsClassifyManual(true);}
 function vAdd(){if(!A.book)A.book=booksOf(A.stage)[0];
  $("#main").innerHTML=`<h3>补充题目</h3>${scanButtons("bank")}
- <div class="card"><b>打字录入（次选）</b>
+ <div class="card"><b>打字录入</b>
  <div class="ctl"><div class="lab">册次 / 专题（单选，批量粘贴共用同一选择）</div>${stageBookChips(A,"setA")}
  <div id="addTopics"></div>
  <div class="chips">${["选择","填空","解答","多选"].map(t=>`<span class="chip ${A.type===t?'on':''}" onclick="syncAD();A.type='${t}';vAdd()">${t}</span>`).join("")}
  ${[1,2,3].map(d=>`<span class="chip ${A.diff===d?'on':''}" onclick="syncAD();A.diff=${d};vAdd()">${DIFF[d]}</span>`).join("")}</div></div>
  <input id="aPoint" value="${esc(AD.point)}" placeholder="细知识点（可不填，默认用专题名）" style="width:100%;margin:6px 0">
- <textarea id="aStem" rows="3" placeholder="题干（填完点别处，填了 DeepSeek Key 会自动判定册次/专题/细知识点）" onblur="dsAutoManual()">${esc(AD.stem)}</textarea>
+ <textarea id="aStem" rows="3" placeholder="题干（填完点别处自动判定+解答）" onblur="dsAutoManual()">${esc(AD.stem)}</textarea>
  <textarea id="aOpts" rows="2" placeholder="选项，每行一个（选择题填）">${esc(AD.opts)}</textarea>
  <div class="filters"><input id="aAns" value="${esc(AD.ans)}" placeholder="答案" style="flex:1"><input id="aSrc" value="${esc(AD.src)}" placeholder="来源简标 如 浙江·镇海"></div>
  <textarea id="aAna" rows="2" placeholder="解析">${esc(AD.ana)}</textarea>
  ${AD.dsNote?`<div class="meta">${esc(AD.dsNote)}</div>`:""}
- <div class="row"><button class="btn" onclick="dsClassifyManual(false)">AI判定专题${dsKey()?"（DeepSeek）":"（未填Key·规则）"}</button>
+ ${AD.stem?solveCardHTML(AD.aiSolve,"add"):""}
+ <div class="row"><button class="btn" onclick="dsClassifyManual(false)">AI判定+解答${dsKey()?"":"（未填Key）"}</button>
  <button class="btn primary" onclick="addCustom()">保存题目</button></div></div>
  <div class="card"><b>批量粘贴</b><p class="meta">每题一段，段间空行；第一行题干，选项行以 A. B. C. D. 开头，答案行写「答案：X」，解析行写「解析：…」。册次/专题用上方选择。</p>
  <textarea id="batch" rows="8" placeholder="题干…&#10;A. …&#10;B. …&#10;C. …&#10;D. …&#10;答案：A&#10;解析：…"></textarea>
@@ -896,12 +962,14 @@ async function addCustom(){syncAD();const stem=AD.stem.trim();if(!stem){toast("�
   options:$("#aOpts").value.split("\n").map(s=>s.trim()).filter(Boolean),
   answer:$("#aAns").value.trim(),analysis:$("#aAna").value.trim(),
   src:"老师补充",short:$("#aSrc").value.trim(),prov:"",link:"",custom:true,
-  dsKeywords:AD.dsKeywords||[],
+  dsKeywords:AD.dsKeywords||[],aiSolve:AD.aiSolve&&!AD.aiSolve.error?AD.aiSolve:null,
+  solveSource:AD.aiSolve&&AD.aiSolve.status==="confirmed"?"ai-confirmed":"",
   classify:AD.dsNote&&AD.dsNote.startsWith("DeepSeek 判定")?{source:"deepseek",topic:A.topic,
-   finePoint:$("#aPoint").value.trim()||A.topic,book:A.book,keywords:AD.dsKeywords||[]}:null});
- AD={stem:"",opts:"",ans:"",src:"",ana:"",point:"",dsKeywords:[],dsNote:"",autoStem:""};
+   finePoint:$("#aPoint").value.trim()||A.topic,book:A.book,keywords:AD.dsKeywords||[],
+   coreSkill:AD.coreSkill||"",coreKeywords:AD.coreKeywords||[],genericKeywords:AD.genericKeywords||[]}:null});
+ AD={stem:"",opts:"",ans:"",src:"",ana:"",point:"",dsKeywords:[],coreSkill:"",coreKeywords:[],genericKeywords:[],diffEstimate:2,dsNote:"",autoStem:"",aiSolve:null};
  toast("已保存");vAdd();}
-function addBatch(){if(!A.topic){toast("先点选一个专题");return;}
+async function addBatch(){if(!A.topic){toast("先点选一个专题");return;}
  const blocks=$("#batch").value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
  let n=0;for(const b of blocks){const lines=b.split("\n").map(s=>s.trim()).filter(Boolean);if(!lines.length)continue;
   const opts=lines.filter(l=>/^[A-D][.、]/.test(l));
@@ -911,7 +979,12 @@ function addBatch(){if(!A.topic){toast("先点选一个专题");return;}
    cat:topicCat(A.topic,A.stage),point:A.topic,
    type:opts.length?"选择":"解答",diff:A.diff,stem:lines[0],options:opts,answer:ans,analysis:ana,
    src:"老师补充",short:"",prov:"",link:"",custom:true});n++;}
- toast("导入 "+n+" 题");vAdd();}
+ toast("导入 "+n+" 题"+(dsKey()?"，AI解答生成中…":"（未填Key，无自动解答）"));vAdd();
+ if(dsKey()){for(const q of (store.custom||[]).slice(0,n)){
+   if(q.answer&&q.analysis)continue;
+   try{q.aiSolve=await dsSolve(q.stem,q.options,q.stage,q.type,q.answer);}catch(e){q.aiSolve={error:e.message};}
+   save();loadData();}
+  toast("AI解答已生成，详情里确认采用");vAdd();}}
 
 /* ===== 扫描框选录入（类扫描王：拍照/选图→手指画框→裁图保存） ===== */
 let SC=null;
@@ -1064,6 +1137,7 @@ function classifyBoxHTML(r,confirmed){
  return `<div class="${r.confidence<50&&!confirmed?"warnbox":"okbox"}">
   ${r.source==="deepseek"?"DeepSeek 判定":"规则判定（未用DeepSeek）"}：<b>${esc(r.book)}</b> · <b>${esc(r.topic)}</b> · 细知识点「${esc(r.finePoint)}」
   · 置信度 <span class="${confClass(r.confidence)}">${r.confidence}（${r.level}）</span>
+  ${r.coreSkill?"<br>核心子技能："+esc(r.coreSkill):""}
   ${r.tags&&r.tags.length?"· 标签 "+r.tags.map(esc).join("/"):""}
   <br><span class="meta">依据：${r.evidence.length?r.evidence.map(esc).join("、"):"（无明显依据词）"}</span>
   ${r.confidence<50&&!confirmed?"<br><b>置信度低，请点下面候选专题确认，或在「改判」里手选。</b>":""}</div>`;}
@@ -1072,15 +1146,13 @@ function topicNamesFor(stage){return TOPICS.filter(t=>(t.s==="both"||t.s===stage
  .sort((a,b)=>TOPIC_ORDER.indexOf(a)-TOPIC_ORDER.indexOf(b));}
 
 
-/* ===== DeepSeek 精准判定与配题（Key 只存本机 localStorage，直连 api.deepseek.com，不经任何自有服务器） =====
-   流程（实测结论）：先判册次/专题/细知识点 -> 按细知识点关键词预筛30道候选（知识点命中权重3、题干命中1）
-   -> DeepSeek 从候选中挑10道排序给理由，只挑真题不编题。无Key/失败降级原规则并明示「未用DeepSeek」。 */
+/* ===== DeepSeek 判定/解答/配题（Key 只存本机 localStorage） ===== */
 function dsKey(){try{return (localStorage.getItem("cuoti_deepseek_key")||"").trim();}catch(e){return"";}}
-async function dsChat(system,user){
+async function dsChat(system,user,temperature){
  const key=dsKey();if(!key)throw new Error("未填 DeepSeek API Key");
  let resp;try{resp=await fetch("https://api.deepseek.com/chat/completions",{method:"POST",
   headers:{"Content-Type":"application/json","Authorization":"Bearer "+key},
-  body:JSON.stringify({model:"deepseek-chat",response_format:{type:"json_object"},temperature:0.2,
+  body:JSON.stringify({model:"deepseek-chat",response_format:{type:"json_object"},temperature:temperature==null?0.2:temperature,
    messages:[{role:"system",content:system},{role:"user",content:user}]})});}
  catch(e){throw new Error("连不上 api.deepseek.com（网络问题）");}
  if(!resp.ok){let m="";try{const j=await resp.json();m=(j.error&&j.error.message)||"";}catch(e){}
@@ -1090,83 +1162,265 @@ async function dsChat(system,user){
  if(!txt)throw new Error("DeepSeek 返回为空");
  try{return JSON.parse(txt);}catch(e){throw new Error("DeepSeek 返回不是 JSON");}
 }
-/* 判定：返回与规则 classify 同形态对象（source:"deepseek"），专题/册次必须落在本站清单内，否则抛错降级 */
-async function dsClassify(text,stageHint){
+/* 判定 v2:题库题传可信标注不得改判,只补 coreSkill/关键词;扫描/自补题全判定含难度估计 */
+const GENERIC_KW=["函数","三角形","几何","方程","应用","综合","性质","图象","图像","证明","计算","问题","求值","角度","坐标","参数","取值范围","实际应用","最大值","最小值","最值","正切","作差","对应边相等","线段相等","弧与角关系"];
+function cleanCoreKws(list,generic){
+ const core=[],gen=[...(generic||[])].map(x=>String(x).trim()).filter(x=>x.length>=2);
+ for(const raw of (list||[])){const k=String(raw||"").trim();if(k.length<2)continue;
+  if(GENERIC_KW.includes(k)){if(!gen.includes(k))gen.push(k);continue;}
+  if(!core.includes(k))core.push(k);}
+ return {core:core.slice(0,4),generic:gen.slice(0,3)};}
+async function dsClassify(text,stageHint,trusted){
  const topicsJ=topicNamesFor("初中"),topicsS=topicNamesFor("高中");
- const out=await dsChat(
-  "你是初高中数学教研员。只输出 JSON，不要解释。字段：stage(初中或高中),book,topic,finePoint,keywords(3-6个细知识点关键词数组),type(选择/填空/解答/多选),confidence(0-100整数),reason(一句话依据)。topic 必须从给定清单中选一个，book 必须从给定册次中选一个；finePoint 要细到可配题（如「一元二次方程根的判别式」），不要只写大类。",
-  "初中专题清单："+topicsJ.join("、")+"\n高中专题清单："+topicsS.join("、")+
+ const sys="你是初高中数学教研员。只输出JSON，不要解释。任务：为错题举一反三配题做细粒度判定。字段：stage(初中/高中),book,topic,finePoint,coreSkill(本题真正要练的方法/子技能，一句话，如「用判别式符号求参数范围并注意二次项系数非零」),coreKeywords(2-4个判别性关键词：必须是题库「知识点」标注里可能出现的名称片段，如「判别式」「圆周角定理」「俯角」「解直角三角形」「等腰三角形」；禁止大类词如函数/三角形/方程/应用/综合，禁止解题动作词如正切/作差/对应边相等/最大值这类过宽词),genericKeywords(1-3个大类词),adjacentNote(同专题相邻子技能一句话，没有则空字符串),type(选择/填空/解答/多选),diffEstimate(1基础/2中等/3提升),confidence(0-100),reason(一句话)。topic必须从给定清单选，book必须从给定册次选。若题目已给出题库标注（册次/细知识点/题型/难度），以标注为准不得改判，只补coreSkill与关键词。";
+ const user="初中专题清单："+topicsJ.join("、")+"\n高中专题清单："+topicsS.join("、")+
   "\n初中册次："+BOOKS_J.join("、")+"\n高中册次："+BOOKS_S.join("、")+
-  (stageHint?"\n学段先验："+stageHint+"（与题干明显冲突时以题干为准）":"")+
-  "\n题目文本（可能含 OCR 错字）：\n"+String(text||"").slice(0,1500));
- const stage=out.stage==="高中"?"高中":"初中";
+  (trusted?"\n题库标注（可信，不得改判）：学段"+trusted.stage+" 册次"+(trusted.books||[]).join("/")+" 专题"+(trusted.topics||[]).join("/")+" 细知识点「"+trusted.point+"」 题型"+trusted.type+" 难度"+trusted.diff
+          :(stageHint?"\n学段先验："+stageHint:""))+
+  "\n题目文本："+String(text||"").slice(0,1500);
+ const out=await dsChat(sys,user,0.2);
+ let stage=out.stage==="高中"?"高中":"初中";
  const topics=stage==="高中"?topicsS:topicsJ,books=booksOf(stage);
- if(!topics.includes(out.topic))throw new Error("DeepSeek 判定专题不在清单内（"+(out.topic||"空")+"）");
- const book=books.includes(out.book)?out.book:books[0];
- const finePoint=String(out.finePoint||out.topic).slice(0,40);
- const keywords=(Array.isArray(out.keywords)?out.keywords:[]).map(k=>String(k).trim()).filter(k=>k.length>=2).slice(0,6);
- return {stage:stage,book:book,topic:out.topic,finePoint:finePoint,keywords:keywords,
-  type:["选择","填空","解答","多选"].includes(out.type)?out.type:"选择",
+ let topic=out.topic,book=books.includes(out.book)?out.book:books[0];
+ let finePoint=String(out.finePoint||topic||"").slice(0,40);
+ let type=["选择","填空","解答","多选"].includes(out.type)?out.type:"选择";
+ let diffEstimate=[1,2,3].includes(+out.diffEstimate)?+out.diffEstimate:2;
+ if(trusted){stage=trusted.stage;topic=(trusted.topics||[])[0]||topic;
+  book=(trusted.books||[]).find(b=>booksOf(stage).includes(b)&&b!=="中考卷"&&b!=="高考卷")||book;
+  finePoint=trusted.point||finePoint;type=trusted.type||type;diffEstimate=trusted.diff||diffEstimate;}
+ else if(!topics.includes(topic))throw new Error("DeepSeek 判定专题不在清单内（"+(topic||"空")+"）");
+ const kw=cleanCoreKws(out.coreKeywords||out.keywords,out.genericKeywords);
+ return {stage:stage,book:book,topic:topic,finePoint:finePoint,coreSkill:String(out.coreSkill||"").slice(0,120),
+  coreKeywords:kw.core,genericKeywords:kw.generic,keywords:kw.core.concat(kw.generic),
+  adjacentNote:String(out.adjacentNote||"").slice(0,120),type:type,diffEstimate:diffEstimate,
   confidence:Math.max(0,Math.min(100,parseInt(out.confidence)||80)),level:"DeepSeek",
   evidence:out.reason?[String(out.reason).slice(0,120)]:[],tags:[],candidates:[],source:"deepseek",
-  cat:topicCat(out.topic,stage)};
-}
-/* 细知识点 -> 预筛关键词：DeepSeek 给的 keywords 优先，再拆 finePoint 本身 */
-function dsKeywordsOf(finePoint,extra){
- const out=[];const push=k=>{k=String(k||"").trim();if(k.length>=2&&!out.includes(k))out.push(k);};
- (extra||[]).forEach(push);push(finePoint);
- String(finePoint||"").split(/[、，,／/·\s与和及]/).forEach(push);
- return out.slice(0,8);
-}
-/* 候选预筛30道：同学生段、可用真题；知识点(point)命中权重3、题干(stem)命中权重1；同专题/同题型/难度接近作 tiebreak */
-function dsCandidates(base,finePoint,keywords,n){
- n=n||30;const kws=dsKeywordsOf(finePoint,keywords);
+  cat:topicCat(topic,stage)};}
+/* 自动解答(快对):与判定分开调用,可并行;题库题不用此函数,用自带解析 */
+const _solveCache=new Map();
+function solveHash(stem,options){return String(stem||"")+"|"+(options||[]).join("|");}
+function solveConsistent(s){
+ if(!s||!Array.isArray(s.steps)||s.steps.length<3||s.steps.length>6)return false;
+ if(s.steps.some(x=>/矛盾|重新核对|？|\?/.test(String(x))))return false;
+ const nums=t=>String(t||"").match(/-?\d+(?:\.\d+)?(?:\/\d+)?/g)||[];
+ const an=nums(s.answer),ln=nums(s.steps[s.steps.length-1]);
+ if(an.length&&ln.length&&!an.some(n=>ln.includes(n)))return false;
+ return true;}
+async function dsSolve(stem,options,stage,type,teacherAnswer){
+ const key=solveHash(stem,options);
+ if(_solveCache.has(key))return _solveCache.get(key);
+ const sys="你是初高中数学老师，生成快对式参考解答。只输出JSON：{\"answer\":\"最终答案\",\"keyIdea\":\"一句话思路\",\"steps\":[\"3-5步，每步一个推理并写依据\"],\"pitfalls\":[\"1-2个易错点\"],\"check\":\"一句话验算\",\"confidence\":0-100,\"needsFigure\":false,\"assumptions\":[]}。规则：用最简方法，不引入更高年级方法；先解完验算再输出；steps禁止自我纠错和过程话；answer必须与steps最后一步结论一致；含参题注意系数为零、定义域、象限符号等隐含条件，数值/范围/单位写全；选择题answer写选项字母+值。题干不完整、角/点指代不清、依赖未给图形时：needsFigure=true，answer写「条件不足，无法确定」，assumptions写清缺什么，confidence≤60，禁止编造假设凑答案。";
+ const mkUser=extra=>"学段："+(stage||"初中")+"；题型："+(type||"解答")+"\n题目："+String(stem||"").slice(0,1500)+
+  ((options&&options.length)?"\n选项："+options.join("\n"):"")+
+  (teacherAnswer?"\n（老师已填答案："+teacherAnswer+"，请核对是否一致，不一致在pitfalls中指出）":"")+(extra||"");
+ let out=await dsChat(sys,mkUser(""),0.1);
+ let s=normSolve(out);
+ if(!solveConsistent(s)&&!s.needsFigure){
+  try{out=await dsChat(sys,mkUser("\n上次answer与steps结论不一致，请重新解。"),0.1);s=normSolve(out);}catch(e){}
+  if(!solveConsistent(s))s.confidence=Math.min(s.confidence,60);}
+ if(type==="选择"&&options&&options.length&&!s.needsFigure){
+  const m=String(s.answer).match(/[A-D]/);if(!m||"ABCD".indexOf(m[0])>=options.length)s.confidence=Math.min(s.confidence,60);}
+ s.status="pending";s.at=today();
+ _solveCache.set(key,s);return s;}
+function normSolve(out){out=out||{};
+ return {answer:String(out.answer||""),keyIdea:String(out.keyIdea||""),
+  steps:(Array.isArray(out.steps)?out.steps:[]).map(x=>String(x)).slice(0,6),
+  pitfalls:(Array.isArray(out.pitfalls)?out.pitfalls:[]).map(x=>String(x)).slice(0,3),
+  check:String(out.check||""),confidence:Math.max(0,Math.min(100,parseInt(out.confidence)||0)),
+  needsFigure:!!out.needsFigure,assumptions:(Array.isArray(out.assumptions)?out.assumptions:[]).map(x=>String(x))};}
+function solveText(s){return "思路："+(s.keyIdea||"")+"\n"+(s.steps||[]).map((x,i)=>(i+1)+". "+x).join("\n")+
+ ((s.pitfalls&&s.pitfalls.length)?"\n易错点："+s.pitfalls.join("；"):"")+(s.check?"\n验算："+s.check:"");}
+function solveCardHTML(s,ctx){
+ if(!dsKey())return `<div class="warnbox">未填 DeepSeek Key，暂无自动解答（去设置填 Key）；可手动填答案/解析。</div>`;
+ if(!s)return `<div class="meta">AI解答生成中…</div>`;
+ if(s.error)return `<div class="errbox">解答生成失败：${esc(s.error)} <button class="btn" onclick="solveRegen('${ctx}')">重试</button></div>`;
+ const warn=s.needsFigure||s.confidence<70;
+ return `<div class="${warn?"warnbox":"okbox"}"><b>AI解答 · ${s.status==="confirmed"?"老师已确认":"待老师确认"}</b> <span class="meta">置信度${s.confidence}</span>
+ ${warn?`<div><b>条件可能不足，请核对题干/图形。</b>${s.assumptions&&s.assumptions.length?"缺："+esc(s.assumptions.join("；")):""}</div>`:""}
+ <div><b>答案：${esc(s.answer)}</b></div>
+ <div>思路：${esc(s.keyIdea)}</div>
+ ${(s.steps||[]).map((x,i)=>`<div>${i+1}. ${esc(x)}</div>`).join("")}
+ ${s.pitfalls&&s.pitfalls.length?`<div class="meta">易错点：${esc(s.pitfalls.join("；"))}</div>`:""}
+ ${s.check?`<div class="meta">验算：${esc(s.check)}</div>`:""}
+ <div class="row"><button class="btn primary" onclick="solveAdopt('${ctx}')">采用为解析</button>
+ <button class="btn" onclick="solveEdit('${ctx}')">改一改</button>
+ <button class="btn" onclick="solveRegen('${ctx}')">重新生成</button></div></div>`;}
+function solveObj(ctx){
+ if(ctx==="add")return AD.aiSolve;
+ if(ctx.indexOf("scan:")===0){const it=SC&&SC.items[+ctx.slice(5)];return it&&it.aiSolve;}
+ if(ctx.indexOf("saved:")===0){const q=byId.get(ctx.slice(6));return q&&q.aiSolve;}
+ return null;}
+function setSolveObj(ctx,s){
+ if(ctx==="add")AD.aiSolve=s;
+ else if(ctx.indexOf("scan:")===0){const it=SC&&SC.items[+ctx.slice(5)];if(it)it.aiSolve=s;}
+ else if(ctx.indexOf("saved:")===0){const q=(store.custom||[]).find(x=>x.id===ctx.slice(6));if(q){q.aiSolve=s;save();loadData();}}}
+function refreshSolveCtx(ctx){
+ if(ctx==="add"){syncAD();vAdd();}
+ else if(ctx.indexOf("scan:")===0)refreshScanItem(+ctx.slice(5));
+ else if(ctx.indexOf("saved:")===0)detail(ctx.slice(6));}
+function solveAdopt(ctx){const s=solveObj(ctx);if(!s||s.error)return;
+ if(s.needsFigure||s.confidence<70){toast("条件可能不足，先核对题干再采用");return;}
+ s.status="confirmed";
+ if(ctx==="add"){syncAD();AD.ans=s.answer;AD.ana=solveText(s);vAdd();}
+ else if(ctx.indexOf("scan:")===0){const it=SC.items[+ctx.slice(5)];it.answer=s.answer;it.analysis=solveText(s);refreshScanItem(+ctx.slice(5));}
+ else if(ctx.indexOf("saved:")===0){const q=(store.custom||[]).find(x=>x.id===ctx.slice(6));
+  if(q){q.answer=s.answer;q.analysis=solveText(s);q.solveSource="ai-confirmed";q.aiSolve=s;save();loadData();detail(q.id);}}
+ toast("已采用为解析");}
+function solveEdit(ctx){const s=solveObj(ctx);if(!s||s.error)return;
+ if(ctx==="add"){syncAD();AD.ans=s.answer;AD.ana=solveText(s);vAdd();toast("已填入答案/解析框，改完保存");}
+ else if(ctx.indexOf("scan:")===0){const it=SC.items[+ctx.slice(5)];it.answer=s.answer;it.analysis=solveText(s);refreshScanItem(+ctx.slice(5));toast("已填入，可改后保存");}
+ else if(ctx.indexOf("saved:")===0){const q=(store.custom||[]).find(x=>x.id===ctx.slice(6));
+  if(q){q.answer=s.answer;q.analysis=solveText(s);q.aiSolve=s;save();loadData();detail(q.id);toast("已填入解析，可在详情核对");}}}
+async function solveRegen(ctx){
+ let stem="",options=[],stage="初中",type="解答",ans="";
+ if(ctx==="add"){syncAD();stem=AD.stem;options=AD.opts.split("\n").filter(Boolean);stage=A.stage;type=A.type;ans=AD.ans;}
+ else if(ctx.indexOf("scan:")===0){syncScanInputs();const it=SC.items[+ctx.slice(5)];stem=it.stem;options=it.options;stage=it.stage;type=it.type;ans=it.answer;}
+ else if(ctx.indexOf("saved:")===0){const q=byId.get(ctx.slice(6));if(!q)return;stem=q.stem;options=q.options;stage=q.stage;type=q.type;ans=q.answer;}
+ if(!stem){toast("无题干文本，先转电子版");return;}
+ _solveCache.delete(solveHash(stem,options));
+ setSolveObj(ctx,null);refreshSolveCtx(ctx);
+ try{setSolveObj(ctx,await dsSolve(stem,options,stage,type,ans));}
+ catch(e){setSolveObj(ctx,{error:e.message});}
+ refreshSolveCtx(ctx);}
+/* 预筛 v2:核心/大类两档 + 硬过滤(进度/难度/近重复/无图/下架) */
+const SPECIFIC_TOPICS=["一次函数综合","二次函数综合","反比例函数综合","相交线平行线","三角形综合","全等综合","相似综合","四边形综合","圆综合","勾股定理","锐角三角函数","坐标系综合","线段与角综合","集合逻辑综合","导数综合","三角函数综合","解三角形","数列综合","平面向量","空间向量","复数综合","立体几何综合","解析几何综合"];
+function stemSimJS(a,b){
+ const grams=s=>{const t=String(s||"").replace(/\s+/g,"").replace(/[0-9a-zA-Z]/g,"#"),g=new Set();
+  for(let i=0;i+2<=t.length;i++)g.add(t.slice(i,i+2));return g;};
+ const A=grams(a),B=grams(b);if(!A.size||!B.size)return 0;
+ let inter=0;for(const g of A)if(B.has(g))inter++;
+ return inter/(A.size+B.size-inter);}
+function bookIdx(stage,books){
+ const order=booksOf(stage).filter(b=>b!=="中考卷"&&b!=="高考卷");
+ const idx=(books||[]).map(b=>order.indexOf(b)).filter(i=>i>=0);
+ return idx.length?Math.min(...idx):null;}
+function dsCandidates(base,cls,n){
+ n=n||30;
+ const core=(cls&&cls.coreKeywords)||[],generic=(cls&&cls.genericKeywords)||[];
+ const finePoint=(cls&&cls.finePoint)||base.point||"";
  const done=new Set();store.papers.filter(pp=>pp.graded).forEach(pp=>pp.ids.forEach(id=>done.add(id)));
- const bt=topicsOf(base);
- const scored=Q.filter(q=>q.id!==base.id&&q.stage===base.stage&&usable(q)&&!done.has(q.id)).map(q=>{
-  let sc=0;const hits=[];
-  for(const k of kws){if((q.point||"").includes(k)){sc+=3;hits.push(k);}
-   else if((q.stem||"").includes(k)){sc+=1;hits.push(k);}}
-  const sameTopic=topicsOf(q).some(t=>bt.includes(t));
-  return {q:q,score:sc,hits:hits,tie:(sameTopic?2:0)+(q.type===base.type?1:0)-Math.abs((q.diff||2)-(base.diff||2))*0.5};
- }).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||b.tie-a.tie);
- let cand=scored.slice(0,n);
- if(cand.length<n){ /* 关键词命中不足30：用原规则配题结果补齐候选池（仍只用真题） */
-  const have=new Set(cand.map(x=>x.q.id));
-  for(const pk of matchSimilar(base,n).picks){if(cand.length>=n)break;
-   if(!have.has(pk.q.id)){cand.push({q:pk.q,score:0,hits:[],tie:0});have.add(pk.q.id);}}}
- return {keywords:kws,candidates:cand};
-}
-/* DeepSeek 从候选里挑题排序：只许挑候选 id，返回校验后 picks（不足用候选顺序补齐并标注） */
-async function dsPick(base,finePoint,keywords,count){
- const pre=dsCandidates(base,finePoint,keywords,30),cand=pre.candidates;
+ const bt=topicsOf(base),baseIdx=bookIdx(base.stage,base.books),baseDiff=base.diff||2;
+ const scored=[];
+ for(const q of Q){
+  if(q.id===base.id||q.stage!==base.stage||!usable(q)||done.has(q.id))continue;
+  if(Math.abs((q.diff||2)-baseDiff)>1)continue;
+  if(base.stem&&q.stem&&stemSimJS(base.stem,q.stem)>0.80)continue;
+  const qi=bookIdx(q.stage,q.books);
+  let future=false;
+  if(baseIdx!=null&&qi!=null&&qi>baseIdx){
+   if(q.point===finePoint&&qi===baseIdx+1)future=true;else continue;}
+  const point=q.point||"",stem=q.stem||"";
+  const exact=!!finePoint&&point===finePoint;
+  const corePoint=core.filter(k=>point.includes(k));
+  const coreStem=core.filter(k=>!point.includes(k)&&stem.includes(k));
+  const genPoint=generic.filter(k=>point.includes(k));
+  const genStem=generic.filter(k=>!point.includes(k)&&stem.includes(k));
+  const qt=topicsOf(q);
+  const sameSpecific=qt.some(t=>bt.includes(t)&&SPECIFIC_TOPICS.includes(t));
+  const sameAny=qt.some(t=>bt.includes(t));
+  if(!(exact||corePoint.length||coreStem.length||sameSpecific))continue;
+  if(q.cat!==base.cat&&!(exact||corePoint.length))continue;
+  let sc=0;
+  if(exact)sc+=100;
+  sc+=Math.min(corePoint.length,2)*45+Math.min(coreStem.length,2)*18;
+  sc+=Math.min(genPoint.length*8+genStem.length*3,12);
+  sc+=sameSpecific?25:(sameAny?8:0);
+  sc+=q.type===base.type?20:((["选择","填空"].includes(q.type)&&["选择","填空"].includes(base.type))?6:-12);
+  const dd=(q.diff||2)-baseDiff;
+  sc+=dd===0?15:(dd<0?12:8);
+  if(baseIdx!=null&&qi!=null)sc+=future?-20:(qi===baseIdx?15:Math.max(-8,8-3*(baseIdx-qi)));
+  if(point.length<=4&&!exact&&!corePoint.length)sc-=10;
+  if(stem.length>320&&(q.diff||2)===3)sc-=10;
+  const tier=(exact||corePoint.length)?"A":((coreStem.length&&sameSpecific)?"B":"C");
+  scored.push({q:q,score:sc,tier:tier,future:future,hits:corePoint.concat(coreStem)});}
+ scored.sort((a,b)=>b.score-a.score);
+ /* 分层组装:难度带保底 + 同point上限 + C层只在A/B不足20时补 */
+ const ab=scored.filter(x=>x.tier!=="C"),cOnly=scored.filter(x=>x.tier==="C");
+ const picked=[],have=new Set(),pointCnt={},pointTypeCnt={};let diff3=0;
+ const tryAdd=x=>{
+  if(have.has(x.q.id)||picked.length>=n)return false;
+  if((pointCnt[x.q.point]||0)>=8)return false;
+  if((pointTypeCnt[x.q.point+"|"+x.q.type]||0)>=5)return false;
+  if(baseDiff<=2&&(x.q.diff||2)===3&&diff3>=8)return false;
+  picked.push(x);have.add(x.q.id);
+  pointCnt[x.q.point]=(pointCnt[x.q.point]||0)+1;
+  pointTypeCnt[x.q.point+"|"+x.q.type]=(pointTypeCnt[x.q.point+"|"+x.q.type]||0)+1;
+  if((x.q.diff||2)===3)diff3++;
+  return true;};
+ const bands=[[baseDiff-1,7],[baseDiff,10],[baseDiff+1,7]];
+ for(const [d,quota] of bands){let got=0;
+  for(const x of ab){if(got>=quota)break;if((x.q.diff||2)===d&&tryAdd(x))got++;}}
+ for(const x of ab){if(picked.length>=n)break;tryAdd(x);}
+ if(picked.length<20)for(const x of cOnly){if(picked.length>=n)break;tryAdd(x);}
+ picked.sort((a,b)=>b.score-a.score);
+ return {keywords:core.concat(generic),coreKeywords:core,genericKeywords:generic,candidates:picked};}
+/* 挑题 v2:候选带册次/选项不截断要点;宁缺毋滥;代码硬校验 */
+async function dsPick(base,cls,count){
+ const pre=dsCandidates(base,cls,30),cand=pre.candidates;
  if(!cand.length)throw new Error("候选池为空");
- const list=cand.map((x,i)=>({i:i+1,id:x.q.id,point:x.q.point,topic:topicsOf(x.q)[0]||"",type:x.q.type,
-  diff:DIFF[x.q.diff]||"",stem:String(x.q.stem||"（图片题）").slice(0,140)}));
- const out=await dsChat(
-  "你是初高中数学教研员，做错题举一反三精准配题。只输出 JSON：{\"picks\":[{\"id\":\"候选id\",\"reason\":\"一句话理由\"}]}。只能从候选清单里挑，禁止编造 id 或新题；按与原题细知识点对症程度排序，难度由易到难梯度；每道理由点明对症的细知识点。",
-  "原题：学段"+base.stage+"，专题「"+(topicsOf(base)[0]||"")+"」，细知识点「"+finePoint+"」，题型"+base.type+"，难度"+(DIFF[base.diff]||"")+
-  "\n原题题干："+String(base.stem||"（图片题，无题干文本）").slice(0,600)+
-  "\n请从下面 "+cand.length+" 道真题候选中挑 "+count+" 道排序：\n"+JSON.stringify(list));
+ const list=cand.map(x=>({id:x.q.id,point:x.q.point,topics:topicsOf(x.q),books:x.q.books,type:x.q.type,
+  diff:x.q.diff||2,tier:x.tier,score:x.score,future:x.future,
+  stem:String(x.q.stem||"（图片题）").slice(0,260),options:(x.q.options||[]).join(" ").slice(0,160)}));
+ const sys="你是初高中数学教研员，做错题举一反三精准配题。只输出JSON。只能从候选清单里挑真题，禁止编造id或新题。输出格式：{\"picks\":[{\"id\":\"候选id\",\"band\":\"巩固|同级|提升\",\"verdict\":\"对症|勉强\",\"reason\":\"一句话：与原题共用的子技能/方法是什么\"}],\"shortage\":\"若对症题不足"+count+"道说明缺什么，否则空字符串\"}。硬规则：1.对症=与原题同一子技能/同一方法（如同用判别式符号求参数），仅同专题/同大类不算对症，标勉强；完全不同子技能的不要挑，宁可少挑并写shortage，禁止凑数。2.构成目标（对症优先，配额服从对症，禁止为凑配额挑不对症题）：巩固约3道（难度≤原题）、同级约4道（难度=原题）、提升约3道（难度≥原题且不超过原题+1）；按巩固→同级→提升排序。3.同题型目标至少5道，但若同题型候选只是前置技能/相邻子技能，宁可少同题型也要挑对症题；勉强最多2道、只能放最后并说明差在哪；tier C（仅同专题）默认不挑。4.不挑超前册次题（候选已过滤，标future的最多1道且放最后）；不挑与原题几乎同题的。5.每道reason必须点名共用子技能，不许只写「同专题/同知识点」。";
+ const user="原题：学段"+base.stage+"，册次"+(base.books||[]).join("/")+"，专题"+topicsOf(base).join("/")+
+  "，细知识点「"+((cls&&cls.finePoint)||base.point||"")+"」，核心子技能「"+((cls&&cls.coreSkill)||"")+
+  "」，题型"+base.type+"，难度"+(base.diff||2)+"（1基础2中等3提升）\n原题题干："+String(base.stem||"（图片题，无题干文本）").slice(0,600)+
+  "\n选项："+(base.options||[]).join("\n").slice(0,200)+
+  "\n请从下面"+cand.length+"道真题候选中挑"+count+"道（tier A=同细知识点/核心词命中point，B=核心词命中题干+同专题，C=仅同专题；优先A/B）：\n"+JSON.stringify(list);
+ const out=await dsChat(sys,user,0.2);
  const byCand=new Map(cand.map(x=>[x.q.id,x]));
- const picks=[],seen=new Set();
+ let picks=[],seen=new Set();
  for(const p of (Array.isArray(out.picks)?out.picks:[])){
   if(picks.length>=count)break;
-  const x=byCand.get(p&&p.id);if(!x||seen.has(x.q.id))continue;seen.add(x.q.id);
-  picks.push({q:x.q,level:"DS",levelName:"DeepSeek精准配题",
-   reason:String(p.reason||("细知识点对症「"+finePoint+"」")).slice(0,120)});}
+  const x=byCand.get(p&&p.id);if(!x||seen.has(x.q.id)||x.q.id===base.id)continue;
+  if(!["对症","勉强"].includes(p.verdict))continue;
+  if(x.tier==="C"&&p.verdict==="勉强")continue;
+  seen.add(x.q.id);
+  picks.push({q:x.q,tier:x.tier,future:x.future,score:x.score,verdict:p.verdict,
+   level:"DS",levelName:"DeepSeek精准配题",
+   reason:String(p.reason||"同子技能").slice(0,140)});}
+ /* picks间近重复去重 */
+ const dedup=[];
+ for(const pk of picks){
+  if(dedup.some(d=>stemSimJS(d.q.stem,pk.q.stem)>0.85))continue;
+  dedup.push(pk);}
+ picks=dedup;
+ /* 勉强封顶2,future封顶1 */
+ let weak=0,fut=0;
+ picks=picks.filter(pk=>{
+  if(pk.verdict==="勉强"&&++weak>2)return false;
+  if(pk.future&&++fut>1)return false;
+  return true;});
+ /* 不足时只用tier A补到8道,不凑满 */
  let filled=0;
- for(const x of cand){if(picks.length>=count)break;if(seen.has(x.q.id))continue;seen.add(x.q.id);filled++;
-  picks.push({q:x.q,level:"DS补",levelName:"DeepSeek候选补齐",
-   reason:"DeepSeek 返回不足，按候选预筛顺序补齐（关键词命中："+(x.hits.join("、")||"同专题")+"）"});}
- return {picks:picks,candidateCount:cand.length,keywords:pre.keywords,filled:filled};
-}
+ if(picks.length<Math.min(8,count)){
+  const have=new Set(picks.map(pk=>pk.q.id));
+  const fillers=cand.filter(x=>x.tier==="A"&&!have.has(x.q.id)&&!x.future)
+   .sort((a,b)=>((b.q.type===base.type)-(a.q.type===base.type))||b.score-a.score);
+  for(const x of fillers){
+   if(picks.length>=Math.min(8,count))break;
+   if(picks.some(pk=>stemSimJS(pk.q.stem,x.q.stem)>0.85))continue;
+   filled++;
+   picks.push({q:x.q,tier:x.tier,future:false,score:x.score,verdict:"对症",
+    level:"DS补",levelName:"规则补齐",
+    reason:"规则补齐："+(x.q.point===((cls&&cls.finePoint)||base.point)?"细知识点一致":"核心词命中「"+x.hits.join("、")+"」")});}}
+ /* 排序与band重标:future最后,其余按难度→预筛分;前3巩固中4同级后提升(按比例) */
+ picks.sort((a,b)=>(a.future-b.future)||((a.q.diff||2)-(b.q.diff||2))||(b.score-a.score));
+ const n=picks.length;
+ picks.forEach((pk,i)=>{
+  pk.band=pk.future?"提升":(i<Math.round(n*0.3)?"巩固":(i<n-Math.round(n*0.3)?"同级":"提升"));
+  if(pk.future)pk.reason+="（超前一册·同细知识点，慎用）";
+  pk.reason=pk.band+"·"+pk.verdict+"·"+pk.reason;});
+ let shortage=String(out.shortage||"").slice(0,200);
+ if(n<count&&!shortage)shortage="对症题仅"+n+"道（目标"+count+"道），未凑数，题库待补。";
+ if(n>=count)shortage="";
+ return {picks:picks,candidateCount:cand.length,keywords:pre.keywords,coreKeywords:pre.coreKeywords,filled:filled,shortage:shortage};}
 
 /* ===== 扫描保存页：逐题自动识别 → 自动判定 → 可编辑 → 保存 ===== */
 function scanLast(){try{return JSON.parse(localStorage.getItem("cuoti_scan_last")||"{}");}catch(e){return{};}}
-function newScanItem(img,dest,stage){return{img:img,dest:dest,stage:stage,answer:"",stem:"",options:[],
- type:"选择",topic:"",book:"",point:"",cat:"",tags:[],classify:null,confirmed:false,
- status:"pending",error:"",warnings:[],ocr:null,dsStatus:"",dsKeywords:[]};}
+function newScanItem(img,dest,stage){return{img:img,dest:dest,stage:stage,answer:"",analysis:"",stem:"",options:[],
+ type:"选择",diff:2,topic:"",book:"",point:"",cat:"",tags:[],classify:null,confirmed:false,
+ status:"pending",error:"",warnings:[],ocr:null,dsStatus:"",dsKeywords:[],aiSolve:null};}
 function scanFinish(){if(!SC||!SC.boxes.length){toast("先画框选定题目");return;}
  const last=scanLast(),stage=last.stage||"初中";
  SC.convertId=null;SC.cancel=false;
@@ -1184,7 +1438,7 @@ function renderScanSheet(){const items=SC.items,convert=!!SC.convertId;
  <div class="prog"><i id="scanProgBar"></i></div>
  <div class="row"><button class="btn" id="scanCancelBtn" onclick="cancelRecognition()">停止识别（可存图片版）</button>
  <button class="btn" onclick="go('settings');document.querySelector('#scanSheet').style.display='none'">识别设置</button></div></div>
- <p class="meta">本地识别：模型与页面同源自托管，首次下载约 27MB 并缓存，图片不出设备。识别后逐题自动判定专题/册次/细知识点（填了 DeepSeek Key 则自动用 DeepSeek 判定，可改判），题干选项可改，原图保留对照。注意：GitHub 分享链接版未含约27MB识别模型（ocr/ 二进制无法随链接推送），链接版点识别会报错降级——可存图片版、手动打字后用 DeepSeek 判定；部署包/EdgeOne 版含 ocr/ 可正常识别。${window.OCR_SINGLE?"单文件版识别需联网，并要求 ocr/ 目录与本文件同源部署（分享链接同目录）。":""}</p>
+ <p class="meta">本地识别，图片不出设备。链接版无识别模型时可存图片版或手动打字。${window.OCR_SINGLE?"单文件版识别需联网同源 ocr/。":""}</p>
  <div id="scanItems">${items.map((it,i)=>scanItemHTML(it,i)).join("")}</div>
  <p class="meta">图片压缩后存本机浏览器，已用约 ${lsUsedMB()} MB（上限约 5 MB，存满请删旧题或换设备）。</p>
  <div class="row"><button class="btn primary" onclick="scanSave()">${convert?"保存电子版":"保存"}</button>
@@ -1205,6 +1459,7 @@ function scanItemHTML(it,i){const r=it.classify;
  ${opts}
  ${classifyBoxHTML(r,it.confirmed)}
  ${it.dsStatus?`<div class="meta">${esc(it.dsStatus)}</div>`:""}
+ ${it.stem?solveCardHTML(it.aiSolve,"scan:"+i):'<div class="meta">图片版无题干文本，无自动解答；转电子版后生成。</div>'}
  ${r&&r.candidates&&r.candidates.length?`<div class="chips"><span class="meta">候选专题：</span>${r.candidates.map(c=>
    `<span class="chip topic ${it.topic===c.topic?'on':''}" onclick="pickScanTopic(${i},'${c.topic}')">${c.topic}</span>`).join("")}</div>`:""}
  <details class="orig" ${!it.topic?"open":""}><summary>改判：专题 / 册次 / 细知识点 / 题型（当前：${esc(it.book||"未定册")} · ${esc(it.topic||"未定专题")} · ${esc(it.point||"")}）</summary>
@@ -1253,20 +1508,24 @@ function applyClassify(it,keepConfirmed){const text=it.stem+"\n"+it.options.join
  if(!keepConfirmed||r.confidence>=50)it.confirmed=r.confidence>=50;
  return r;}
 async function dsApplyToItem(it,i){
- if(!dsKey()||!it.stem)return false;
- it.dsStatus="DeepSeek 判定中…";if(i!=null)refreshScanItem(i);
- try{const r=await dsClassify(it.stem+"\n"+it.options.join("\n"),it.stage);
+ if(!it.stem)return false;
+ if(!dsKey()){it.aiSolve=null;it.dsStatus="未填 DeepSeek Key，规则判定（未用DeepSeek），暂无自动解答";return false;}
+ it.dsStatus="DeepSeek 判定+解答中…";it.aiSolve=null;if(i!=null)refreshScanItem(i);
+ const [rc,rs]=await Promise.allSettled([
+  dsClassify(it.stem+"\n"+it.options.join("\n"),it.stage),
+  dsSolve(it.stem,it.options,it.stage,it.type,it.answer)]);
+ it.aiSolve=rs.status==="fulfilled"?rs.value:{error:rs.reason.message};
+ if(rc.status==="fulfilled"){const r=rc.value;
   it.classify=r;it.stage=r.stage;it.topic=r.topic;it.book=r.book;it.point=r.finePoint;
-  it.cat=r.cat;it.tags=[];it.type=r.type;it.dsKeywords=r.keywords;it.confirmed=true;
-  it.dsStatus="DeepSeek 已判定（可点下方改判修正）";return true;
- }catch(e){it.dsStatus="DeepSeek 判定失败（"+e.message+"），已降级规则判定，未用DeepSeek";return false;}}
+  it.cat=r.cat;it.tags=[];it.type=r.type;it.diff=r.diffEstimate||2;it.dsKeywords=r.keywords;it.confirmed=true;
+  it.dsStatus="DeepSeek 已判定（可改判）";return true;}
+ it.dsStatus="DeepSeek 判定失败（"+rc.reason.message+"），已降级规则判定，未用DeepSeek";return false;}
 async function reclassifyItem(i){syncScanInputs();const it=SC.items[i];
  if(!it.stem){toast("题干是空的，先识别或打字再判定");return;}
- if(dsKey()){const ok=await dsApplyToItem(it,i);refreshScanItem(i);
-  toast(ok?"DeepSeek 判定："+it.topic:"DeepSeek 失败，已降级规则判定（未用DeepSeek）");
-  if(!ok)applyClassify(it,false),refreshScanItem(i);return;}
- const r=applyClassify(it,false);it.dsStatus="未填 DeepSeek Key，规则判定（未用DeepSeek）";refreshScanItem(i);
- toast(r?"判定："+r.topic+"（置信度 "+r.confidence+"，未用DeepSeek）":"判定词典未加载，请手动选专题");}
+ const ok=await dsApplyToItem(it,i);
+ if(!ok)applyClassify(it,false);
+ refreshScanItem(i);
+ toast(ok?"DeepSeek 判定："+it.topic:(dsKey()?"DeepSeek 失败，已降级规则判定（未用DeepSeek）":"规则判定（未用DeepSeek）"));}
 function setScanProgress(label,frac){const t=$("#scanProg"),b=$("#scanProgBar");
  if(t)t.textContent=label;if(b&&frac!=null)b.style.width=Math.round(frac*100)+"%";}
 function cancelRecognition(){if(SC)SC.cancel=true;setScanProgress("已停止识别，可手动改字或存图片版。",0);}
@@ -1281,7 +1540,7 @@ async function runRecognition(only){if(!SC)return;SC.cancel=false;
    it.stem=pp.stem;it.options=pp.options;it.type=pp.type;it.warnings=pp.warnings;
    it.ocr={raw:pp.raw,confidence:pp.confidence,engine:pp.engine,at:today(),warnings:pp.warnings};
    it.status="done";applyClassify(it,false);
-   if(dsKey()){refreshScanItem(i);await dsApplyToItem(it,i);}
+   refreshScanItem(i);await dsApplyToItem(it,i);
    setScanProgress("题 "+(i+1)+" 识别完成"+(it.classify?"，判定 "+it.classify.topic+"（置信度 "+it.classify.confidence+"）":""),(idxs.indexOf(i)+1)/idxs.length);
   }catch(e){it.status="fail";it.error=e.message||String(e);
    setScanProgress("题 "+(i+1)+" 识别失败："+it.error,(idxs.indexOf(i)+1)/idxs.length);}
@@ -1302,22 +1561,27 @@ function scanSave(){syncScanInputs();
  if(SC.convertId){const q=(store.custom||[]).find(x=>x.id===SC.convertId),it=SC.items[0];
   if(q){Object.assign(q,{mode:it.stem?"electronic":"image",stem:it.stem,options:it.options,
    type:it.type,topic:it.topic,tags:it.tags,cat:it.cat,point:it.point,books:[it.book],
-   stage:it.stage,answer:it.answer||q.answer,ocr:it.ocr,
-   dsKeywords:it.dsKeywords||[],
+   stage:it.stage,answer:it.answer||q.answer,analysis:it.analysis||q.analysis||"",diff:it.diff||q.diff||2,ocr:it.ocr,
+   dsKeywords:it.dsKeywords||[],aiSolve:it.aiSolve&&!it.aiSolve.error?it.aiSolve:(q.aiSolve||null),
+   solveSource:it.aiSolve&&it.aiSolve.status==="confirmed"?"ai-confirmed":(q.solveSource||""),
    classify:it.classify?{confidence:it.classify.confidence,level:it.classify.level,source:it.classify.source||"rule",
-    keywords:it.classify.keywords||it.dsKeywords||[],
+    keywords:it.classify.keywords||it.dsKeywords||[],coreSkill:it.classify.coreSkill||"",
+    coreKeywords:it.classify.coreKeywords||[],genericKeywords:it.classify.genericKeywords||[],
     evidence:it.classify.evidence,topic:it.classify.topic,finePoint:it.classify.finePoint,book:it.classify.book}:null});
    invalidateTopic(q);save();loadData();renderNav();}
   $("#scanSheet").style.display="none";SC=null;toast("已转电子版");go(view);return;}
  let nWrong=0,nBank=0;
  SC.items.forEach((it,i)=>{const id="S"+Date.now()+"_"+i;
   saveCustom({id:id,stage:it.stage,books:[it.book],cat:it.cat,point:it.point,
-   topic:it.topic,tags:it.tags,type:it.type,diff:2,
+   topic:it.topic,tags:it.tags,type:it.type,diff:it.diff||2,
    mode:it.stem?"electronic":"image",stem:it.stem,options:it.options,
-   answer:it.answer,analysis:"",src:"扫描录入",short:"扫描",prov:"",link:"",
+   answer:it.answer,analysis:it.analysis||"",src:"扫描录入",short:"扫描",prov:"",link:"",
    custom:true,scan:true,img:it.img,ocr:it.ocr,dsKeywords:it.dsKeywords||[],
+   aiSolve:it.aiSolve&&!it.aiSolve.error?it.aiSolve:null,
+   solveSource:it.aiSolve&&it.aiSolve.status==="confirmed"?"ai-confirmed":"",
    classify:it.classify?{confidence:it.classify.confidence,level:it.classify.level,source:it.classify.source||"rule",
-    keywords:it.classify.keywords||it.dsKeywords||[],
+    keywords:it.classify.keywords||it.dsKeywords||[],coreSkill:it.classify.coreSkill||"",
+    coreKeywords:it.classify.coreKeywords||[],genericKeywords:it.classify.genericKeywords||[],
     evidence:it.classify.evidence,topic:it.classify.topic,finePoint:it.classify.finePoint,book:it.classify.book}:null});
   if(it.dest==="wrong"){store.wrongs[id]={qid:id,stage:0,next:addDays(today(),1),
     status:"待重练",history:[{d:today(),r:it.stem?"扫描录入（电子版）":"扫描录入（图片版）"}]};nWrong++;}
@@ -1330,7 +1594,7 @@ function scanSave(){syncScanInputs();
 function convertToElectronic(id){const q=byId.get(id);if(!q||!origImg(q)){toast("这道题没有原图");return;}
  const it=newScanItem(origImg(q),"wrong",q.stage);
  it.topic=q.topic||topicsOf(q)[0]||"";it.book=(q.books||[])[0]||"";it.point=q.point||"";
- it.type=q.type||"选择";it.answer=q.answer||"";it.stem=q.stem||"";it.options=q.options||[];
+ it.type=q.type||"选择";it.diff=q.diff||2;it.answer=q.answer||"";it.analysis=q.analysis||"";it.aiSolve=q.aiSolve||null;it.stem=q.stem||"";it.options=q.options||[];
  SC={dest:"wrong",convertId:id,sel:{stage:q.stage,book:""},items:[it],boxes:[],cancel:false};
  $("#scanSheet").style.display="block";renderScanSheet();runRecognition();}
 /* 已存题改判（可一键改判后重新配题） */
@@ -1370,6 +1634,7 @@ function saveReclassify(thenPaper){const q=(store.custom||[]).find(x=>x.id===RC.
  if(RC.classify&&RC.classify.source==="deepseek"&&RC.topic===RC.classify.topic){
   q.dsKeywords=RC.classify.keywords||[];
   q.classify={source:"deepseek",topic:RC.topic,finePoint:q.point,book:RC.book,keywords:q.dsKeywords,
+   coreSkill:RC.classify.coreSkill||"",coreKeywords:RC.classify.coreKeywords||[],genericKeywords:RC.classify.genericKeywords||[],
    confidence:RC.classify.confidence,level:"DeepSeek",evidence:RC.classify.evidence};}
  invalidateTopic(q);save();loadData();renderNav();
  $("#modal").style.display="none";toast("已改判为 "+RC.topic);
@@ -1383,12 +1648,9 @@ function clearDsKey(){try{localStorage.removeItem("cuoti_deepseek_key");}catch(e
  toast("DeepSeek Key 已清除，将降级规则配题（未用DeepSeek）");vSettings();}
 function vSettings(){const c=ocrCfg(),hasDs=!!dsKey();
  $("#main").innerHTML=`<h3>设置</h3>
- <div class="card"><b>DeepSeek 精准判定与配题 ${hasDs?"（已填 Key）":"（未填 Key）"}</b>
- <p class="meta">填了 Key 后：扫描转电子版/手动录入题干自动判定册次/专题/细知识点（可改判）；
- 举一反三先按细知识点关键词预筛 30 道真题候选，再由 DeepSeek 挑 10 道排序并给理由，只挑真题不编题。
- 单次判定/配题约 3.4k tokens（按 DeepSeek 账户计费）。没填 Key 或调用失败时自动降级原规则配题并明示「未用DeepSeek」。</p>
- <p class="meta"><b>Key 只存你这台设备的浏览器 localStorage，不写进网页代码、不上传任何自有服务器</b>，
- 调用时浏览器直连 api.deepseek.com。共用电脑上别人能读走 Key，用完可清除；分享链接里不含你的 Key，朋友需填自己的。</p>
+ <div class="card"><b>DeepSeek 判定·解答·配题 ${hasDs?"（已填 Key）":"（未填 Key）"}</b>
+ <p class="meta">录题自动判定+AI解答（待确认），举一反三预筛30挑10。无Key降级规则并明示。</p>
+ <p class="meta"><b>Key 只存本机浏览器</b>，直连 api.deepseek.com，不进代码、不上传。共用电脑用完清除。</p>
  <div class="setrow">DeepSeek API Key<br>
  <input id="dsKey" type="password" value="" placeholder="${hasDs?"已保存（不回显，重新填写可覆盖）":"粘贴你的 DeepSeek Key"}" style="width:100%;max-width:420px" autocomplete="off"></div>
  <div class="row"><button class="btn primary" onclick="saveDsKey()">保存 Key</button>

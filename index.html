@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>错题举一反三</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f5f6f8;color:#222}
+header{background:#1f3a5f;color:#fff;padding:14px 16px;font-size:20px;font-weight:700;display:flex;justify-content:space-between;align-items:center;gap:10px}
+header small{font-size:12px;font-weight:400;opacity:.85;text-align:right}
+nav{display:flex;gap:8px;flex-wrap:wrap;padding:12px 16px 0;max-width:980px;margin:0 auto}
+nav button,.btn{border:1px solid #c9d2e0;background:#fff;border-radius:8px;padding:9px 14px;font-size:15px;cursor:pointer;color:#222;text-decoration:none}
+nav button.on{background:#1f3a5f;color:#fff;border-color:#1f3a5f}
+.btn.primary{background:#c0392b;color:#fff;border-color:#c0392b}.btn:disabled{opacity:.5}
+main{padding:14px 16px 60px;max-width:980px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+.tile{background:#fff;border-radius:12px;padding:22px 14px;text-align:center;font-size:18px;font-weight:600;cursor:pointer;border:1px solid #e2e6ee}
+.tile b{display:block;font-size:26px;color:#c0392b;margin-top:6px;min-height:32px}
+.card{background:#fff;border:1px solid #e2e6ee;border-radius:10px;padding:14px;margin:10px 0}
+.meta{color:#666;font-size:13px;margin:4px 0;line-height:1.6}
+.badge{display:inline-block;background:#eef2f8;border-radius:4px;padding:1px 7px;margin:0 6px 4px 0;font-size:12px}
+.badge.warn{background:#fdecea;color:#a33}
+.stem{font-size:16px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin-top:6px;line-height:1.6}
+@media(max-width:560px){.opts{grid-template-columns:1fr}.paper{padding:20px 16px!important}}
+.fig{max-width:420px;width:100%}.fig svg{max-width:100%;height:auto;display:block;margin:8px 0}
+select,input,textarea{padding:8px;border:1px solid #c9d2e0;border-radius:7px;font-size:15px;background:#fff;max-width:100%}
+textarea{width:100%}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+.chip{border:1px solid #c9d2e0;background:#fff;border-radius:999px;padding:6px 13px;cursor:pointer;font-size:14px}
+.chip.on{background:#1f3a5f;color:#fff}
+.pager{display:flex;gap:10px;align-items:center;margin:14px 0}
+.ans{background:#f7f9fc;border-left:4px solid #1f3a5f;padding:10px 12px;margin-top:10px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.paper{background:#fff;padding:34px 40px;font-family:"Songti SC","SimSun",serif;color:#000;box-shadow:0 1px 6px #0002}
+.paper h1{text-align:center;font-size:22px;margin:0 0 10px}
+.paper .head{text-align:center;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:14px;font-size:15px}
+.paper h2{font-size:17px;margin:20px 0 8px}
+.pq{margin:12px 0;line-height:1.75;font-size:16px;white-space:pre-wrap;word-break:break-word}
+.space{height:36px}.space2{height:170px}
+.foot{text-align:center;color:#555;font-size:12px;margin-top:24px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+label{font-size:14px;color:#444}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 18px;border-radius:8px;z-index:99;display:none;max-width:92vw;text-align:center}
+.modal{position:fixed;inset:0;background:#0008;display:none;z-index:50;overflow:auto}
+.modal>div{background:#fff;max-width:820px;margin:24px auto;border-radius:12px;padding:18px}
+.scanbig{display:flex;gap:10px;margin:12px 0}
+.scanbig button{flex:1;padding:20px 8px;font-size:19px;font-weight:700;border-radius:12px;border:2px solid #c0392b;background:#c0392b;color:#fff;cursor:pointer}
+.scanbig button.alt{background:#fff;color:#c0392b}
+.imgq{max-width:100%;border:1px solid #e2e6ee;border-radius:8px;display:block;margin:6px 0;background:#fff}
+.paper .imgq{border:none;border-radius:0;max-width:92%}
+#scanUI{position:fixed;inset:0;background:#111;z-index:80;display:none;flex-direction:column}
+#scanBar{display:flex;gap:6px;flex-wrap:wrap;padding:10px;background:#1c1c1e;align-items:center}
+#scanBar button{border:1px solid #555;background:#2c2c2e;color:#fff;border-radius:8px;padding:9px 12px;font-size:15px;cursor:pointer}
+#scanBar button.primary{background:#c0392b;border-color:#c0392b;font-weight:700}
+#scanHint{color:#ddd;font-size:13px;padding:0 12px 8px;background:#1c1c1e;line-height:1.5}
+#scanStage{position:relative;flex:1;overflow:hidden;touch-action:none;background:#000}
+#scanImg{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+.sbox{position:absolute;border:3px solid #ff3b30;background:rgba(255,59,48,.08);border-radius:4px;touch-action:none}
+.sbox .num{position:absolute;left:-3px;top:-26px;background:#ff3b30;color:#fff;font-size:13px;padding:1px 8px;border-radius:4px 4px 0 0}
+.sbox .del{position:absolute;right:-14px;top:-14px;width:28px;height:28px;border-radius:50%;background:#ff3b30;color:#fff;border:2px solid #fff;font-size:16px;line-height:1;cursor:pointer;padding:0}
+.sbox .hdl{position:absolute;right:-14px;bottom:-14px;width:28px;height:28px;border-radius:50%;background:#fff;border:3px solid #ff3b30;cursor:nwse-resize;touch-action:none}
+#scanSheet{position:fixed;inset:0;background:#0009;z-index:90;display:none;overflow:auto}
+#scanSheet>div{background:#fff;max-width:760px;margin:18px auto;border-radius:12px;padding:16px}
+.desttog{display:flex;gap:6px}.desttog button{border:1px solid #c9d2e0;background:#fff;border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer}
+.desttog button.on{background:#1f3a5f;color:#fff}
+.chip .n{opacity:.6;font-size:12px;margin-left:2px}
+.chip{min-height:36px;display:inline-flex;align-items:center}
+.chip.topic{border-color:#b8c6da;background:#f2f6fb}
+.chip.topic.on{background:#c0392b;border-color:#c0392b;color:#fff}
+.ctl{margin:10px 0}.ctl .lab{font-size:13px;color:#666;margin:8px 0 2px}
+.search{width:100%;padding:12px 14px;font-size:16px;border:2px solid #1f3a5f;border-radius:10px;margin:8px 0}
+@media(max-width:560px){.chip{padding:7px 11px;font-size:14px}main{padding:12px 12px 60px}nav{padding:10px 12px 0}}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}main{padding:0}.paper{box-shadow:none;padding:10mm}}
+</style></head><body>
+<header><span>错题举一反三</span><small id="bankInfo">题库加载中…</small></header>
+<nav id="nav"></nav><main id="main"></main>
+<div class="modal" id="modal"><div id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+<div id="scanUI">
+ <div id="scanBar">
+  <button onclick="closeScan()">取消</button>
+  <button onclick="scanRotate()">旋转</button>
+  <button onclick="scanZoom(1.25)">放大</button>
+  <button onclick="scanZoom(0.8)">缩小</button>
+  <button id="scanModeBtn" onclick="scanToggleMode()">移动图片</button>
+  <button onclick="scanClearBoxes()">清空框</button>
+  <button class="primary" id="scanDoneBtn" onclick="scanFinish()">完成（0）</button>
+ </div>
+ <div id="scanHint">手指拖动画框，框住一道题；可连续框多道。拖框内移动，拖右下角圆点缩放，点 × 删除。</div>
+ <div id="scanStage"><img id="scanImg" alt=""></div>
+</div>
+<div id="scanSheet"><div id="scanSheetBody"></div></div>
+<input type="file" id="scanCam" accept="image/*" capture="environment" style="display:none">
+<input type="file" id="scanFile" accept="image/*" style="display:none">
+<script src="data-junior.js"></script>
+<script src="data-senior.js"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const BOOKS_J=["七上","七下","八上","八下","九上","九下","中考卷"],BOOKS_S=["必修一","必修二","选修一","选修二","选修三","高考卷"];
+const DIFF={1:"基础",2:"中等",3:"提升"},INTERVALS=[1,3,7,30],CAUSES=["计算失误","概念不清","审题","方法不会","粗心"];
+let Q=[],byId=new Map();
+let store=JSON.parse(localStorage.getItem("cuoti_v1")||'{"wrongs":{},"papers":[],"custom":[]}');
+function save(){try{localStorage.setItem("cuoti_v1",JSON.stringify(store));}catch(e){toast("本机存储已满，记录可能没存上");}}
+function loadData(){Q=[].concat(window.QJ||[],window.QS||[],store.custom||[]);byId=new Map(Q.map(q=>[q.id,q]));
+ $("#bankInfo").textContent="题库 "+Q.length+" 题 · 数据存本机浏览器";}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",2800);}
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
+const addDays=(d,n)=>{const x=new Date(d+"T00:00:00");x.setDate(x.getDate()+n);
+ return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");};
+const noFig=q=>/如图/.test(q.stem)&&!q.svg,usable=q=>!q.off&&!noFig(q);
+/* ===== 粗粒度专题映射（可复用配置：协调者合并新题后重跑 build.py 即按此规则自动归专题，无需改数据文件）
+   规则字段：n=专题名 s=学段 cat=扫描/自补时默认知识点类 cats=知识点类直接命中 req=point/stem关键词命中的知识点类范围
+   pk=细知识点关键词 sk=题干关键词 pany=细知识点关键词(不限知识点类) excl=排除词 alias=搜索别名 special=特殊规则
+   一题可多标签（如全等题同时进「三角形综合」「全等综合」）；细知识点保留为题目标签；无命中走兜底专题。 */
+const TOPICS=[
+ {n:"数与式综合",s:"初中",cat:"数与式",cats:["数与式"],alias:["数与式","代数","整式","分式","根式","实数"]},
+ {n:"方程综合",s:"初中",cat:"方程与不等式",req:["方程与不等式","函数","数与式"],pk:["方程","配方法","根与系数","判别式","开平方","韦达","一元二次","一元一次","二元一次"],excl:["不等式"],alias:["方程"]},
+ {n:"不等式综合",s:"初中",cat:"方程与不等式",pk:["不等式"],alias:["不等式"]},
+ {n:"一次函数综合",s:"初中",cat:"函数",pk:["一次函数","正比例函数"],alias:["一次函数"]},
+ {n:"二次函数综合",s:"初中",cat:"函数",pk:["二次函数","抛物线"],alias:["二次函数","抛物线"]},
+ {n:"反比例函数综合",s:"初中",cat:"函数",pk:["反比例"],alias:["反比例"]},
+ {n:"函数综合",s:"初中",cat:"函数",cats:["函数"],alias:["函数"]},
+ {n:"相交线平行线",s:"初中",cat:"几何",req:["几何"],pk:["平行线","相交线","同位角","内错角","同旁内角","对顶角","邻补角","垂线"],sk:["平行线"],alias:["相交线","平行线"]},
+ {n:"三角形综合",s:"初中",cat:"几何",req:["几何","三角函数"],pk:["三角形","等腰","等边","中位线","角平分线","垂直平分线","三边关系"],alias:["三角形"]},
+ {n:"全等综合",s:"初中",cat:"几何",pk:["全等"],alias:["全等"]},
+ {n:"相似综合",s:"初中",cat:"几何",pk:["相似","位似","比例线段","平行线分线段","黄金分割"],alias:["相似","位似"]},
+ {n:"四边形综合",s:"初中",cat:"几何",req:["几何","三角函数"],pk:["四边形","平行四边形","矩形","菱形","正方形","梯形","多边形"],alias:["四边形","平行四边形","矩形","菱形","正方形","梯形"]},
+ {n:"圆综合",s:"初中",cat:"几何",req:["几何","三角函数"],pk:["圆","切线","弦","弧长","扇形","圆锥","垂径"],alias:["圆","切线"]},
+ {n:"勾股定理",s:"初中",cat:"几何",pk:["勾股"],alias:["勾股"]},
+ {n:"锐角三角函数",s:"初中",cat:"三角函数",cats:["三角函数"],pk:["锐角三角","解直角","仰角","俯角","坡度","坡角"],alias:["锐角三角","解直角","三角函数"]},
+ {n:"图形变换",s:"初中",cat:"几何",req:["几何"],pk:["旋转","轴对称","中心对称","平移","翻折","折叠","位似","投影","三视图","展开图","图形变换"],alias:["图形变换","旋转","对称","平移","翻折"]},
+ {n:"坐标系综合",s:"初中",cat:"几何",req:["几何","函数"],pk:["坐标","象限"],alias:["坐标"]},
+ {n:"线段与角综合",s:"初中",cat:"几何",req:["几何"],pk:["线段","角的","余角","补角","方位角","度分秒","直线射线"],alias:["线段","余角","补角"]},
+ {n:"统计概率综合",s:"初中",cat:"统计与概率",cats:["统计与概率"],alias:["统计","概率"]},
+ {n:"集合逻辑综合",s:"高中",cat:"集合逻辑",cats:["集合逻辑"],alias:["集合","逻辑","充分","必要"]},
+ {n:"函数综合",s:"高中",cat:"函数",cats:["函数"],alias:["函数"]},
+ {n:"导数综合",s:"高中",cat:"导数",cats:["导数"],alias:["导数"]},
+ {n:"三角函数综合",s:"高中",cat:"三角",cats:["三角"],alias:["三角函数","三角"]},
+ {n:"解三角形",s:"高中",cat:"三角",pk:["解三角形","正弦定理","余弦定理","边角互化"],alias:["解三角形","三角形","正弦定理","余弦定理"]},
+ {n:"数列综合",s:"高中",cat:"数列",cats:["数列"],alias:["数列"]},
+ {n:"不等式综合",s:"高中",cat:"不等式",cats:["不等式"],pk:["不等式"],alias:["不等式"]},
+ {n:"向量综合",s:"高中",cat:"向量",cats:["向量"],pk:["向量"],alias:["向量"]},
+ {n:"平面向量",s:"高中",cat:"向量",req:["向量","三角","解析几何"],pk:["向量"],excl:["空间"],alias:["平面向量","向量"]},
+ {n:"空间向量",s:"高中",cat:"向量",pk:["空间向量","空间直角","法向量","二面角","线面","面面","异面","空间几何"],alias:["空间向量","二面角","线面"]},
+ {n:"复数综合",s:"高中",cat:"复数",cats:["复数"],alias:["复数"]},
+ {n:"立体几何综合",s:"高中",cat:"立体几何",cats:["立体几何"],alias:["立体几何","空间几何"]},
+ {n:"解析几何综合",s:"高中",cat:"解析几何",cats:["解析几何"],alias:["解析几何","圆锥曲线","椭圆","双曲线","抛物线","圆"]},
+ {n:"图形变换",s:"高中",cat:"立体几何",req:["立体几何","解析几何","三角","向量"],pk:["旋转","翻折","折叠","平移","轴对称","中心对称","投影","三视图","展开图","图形变换","对称"],alias:["图形变换","旋转","对称","平移","翻折"]},
+ {n:"统计概率综合",s:"高中",cat:"概率统计",cats:["概率统计"],alias:["统计","概率"]},
+ {n:"动点折叠最值",s:"both",cat:{初中:"几何",高中:"解析几何"},req:["几何","三角函数","立体几何","解析几何","三角"],
+  pk:["动点","折叠","翻折","最值","最短","最大值","最小值"],sk:["动点","折叠","翻折","最短路径"],pany:["动点","折叠","翻折"],
+  alias:["动点","折叠","翻折","最值","最短"]},
+ {n:"几何证明压轴",s:"both",cat:{初中:"几何",高中:"立体几何"},special:"proof",alias:["几何证明","证明","压轴","求证"]},
+ {n:"几何综合",s:"初中",cat:"几何",special:"fallback",alias:["几何"]},
+ {n:"综合其他",s:"both",cat:{初中:"几何",高中:"函数"},special:"fallback",alias:["综合"]}
+];
+const TOPIC_ORDER=["数与式综合","方程综合","不等式综合","集合逻辑综合","一次函数综合","二次函数综合","反比例函数综合","函数综合","导数综合",
+ "相交线平行线","三角形综合","全等综合","相似综合","四边形综合","圆综合","勾股定理","锐角三角函数","三角函数综合","解三角形",
+ "图形变换","坐标系综合","线段与角综合","动点折叠最值","几何证明压轴","几何综合","数列综合","向量综合","平面向量","空间向量",
+ "复数综合","立体几何综合","解析几何综合","统计概率综合","综合其他"];
+const FALLBACK_CAT={"几何":"几何综合","方程与不等式":"方程综合","函数":"函数综合","数与式":"数与式综合","统计与概率":"统计概率综合",
+ "三角函数":"锐角三角函数","集合逻辑":"集合逻辑综合","导数":"导数综合","三角":"三角函数综合","数列":"数列综合","不等式":"不等式综合",
+ "向量":"向量综合","复数":"复数综合","立体几何":"立体几何综合","解析几何":"解析几何综合","概率统计":"统计概率综合"};
+const _topicCache=new Map();
+function topicsOf(q){const key=q.id+"|"+q.cat+"|"+q.point;if(_topicCache.has(key))return _topicCache.get(key);
+ const out=[];
+ for(const t of TOPICS){if(t.s!=="both"&&t.s!==q.stage)continue;if(t.special==="fallback")continue;
+  if(t.special==="proof"){if(["几何","立体几何","解析几何"].includes(q.cat)&&(q.type==="解答"||q.diff>=2)&&
+    (q.point.includes("证明")||q.stem.includes("求证")||q.stem.includes("证明")))out.push(t.n);continue;}
+  if(t.excl&&t.excl.some(x=>q.point.includes(x))&&!(t.n==="方程综合"&&q.point.includes("方程")))continue;
+  let m=!!(t.cats&&t.cats.includes(q.cat));
+  if(!t.req||t.req.includes(q.cat)){if(t.pk&&t.pk.some(k=>q.point.includes(k)))m=true;
+   if(t.sk&&t.sk.some(k=>q.stem.includes(k)))m=true;}
+  if(t.pany&&t.pany.some(k=>q.point.includes(k)))m=true;
+  if(m&&!out.includes(t.n))out.push(t.n);}
+ if(!out.length)out.push(FALLBACK_CAT[q.cat]||"综合其他");
+ out.sort((a,b)=>TOPIC_ORDER.indexOf(a)-TOPIC_ORDER.indexOf(b));
+ _topicCache.set(key,out);return out;}
+function topicDef(name,stage){return TOPICS.find(t=>t.n===name&&(t.s==="both"||t.s===stage))||TOPICS.find(t=>t.n===name);}
+function topicCat(name,stage){const t=topicDef(name,stage);if(!t)return stage==="高中"?"函数":"几何";
+ return typeof t.cat==="object"?t.cat[stage]:t.cat;}
+function topicMatch(name,kw){if(!kw)return true;if(name.includes(kw))return true;
+ const t=TOPICS.find(x=>x.n===name);return !!(t&&t.alias&&t.alias.some(a=>a.includes(kw)||kw.includes(a)));}
+function kwMatch(q,kw){if(!kw)return true;
+ return (q.stem+q.point+q.cat+(q.src||"")+(q.prov||"")+(q.short||"")).includes(kw)||topicsOf(q).some(t=>topicMatch(t,kw));}
+function booksOf(stage){return stage==="初中"?BOOKS_J:BOOKS_S;}
+function topicCounts(stage,book,kw){const m=new Map();
+ for(const q of Q){if(q.stage!==stage||q.off)continue;if(book&&!q.books.includes(book))continue;
+  for(const t of topicsOf(q))m.set(t,(m.get(t)||0)+1);}
+ return [...m.entries()].filter(e=>e[1]>0&&topicMatch(e[0],kw||""))
+  .sort((a,b)=>TOPIC_ORDER.indexOf(a[0])-TOPIC_ORDER.indexOf(b[0])).map(e=>({name:e[0],n:e[1]}));}
+function stageBookChips(st,setter){const base=Q.filter(q=>q.stage===st.stage&&!q.off);
+ return `<div class="chips">${["初中","高中"].map(x=>`<span class="chip ${st.stage===x?'on':''}" onclick="${setter}('stage','${x}')">${x}</span>`).join("")}</div>
+ <div class="chips"><span class="chip ${!st.book?'on':''}" onclick="${setter}('book','')">全部</span>${booksOf(st.stage).map(b=>
+  `<span class="chip ${st.book===b?'on':''}" onclick="${setter}('book','${st.book===b?"":b}')">${b}<span class="n">${base.filter(q=>q.books.includes(b)).length}</span></span>`).join("")}</div>`;}
+function topicChips(st,setter){const list=topicCounts(st.stage,st.book,st.kw||"");
+ return `<div class="chips"><span class="chip topic ${!st.topic?'on':''}" onclick="${setter}('topic','')">全部专题</span>${
+  list.map(t=>`<span class="chip topic ${st.topic===t.name?'on':''}" onclick="${setter}('topic','${st.topic===t.name?"":t.name}')">${t.name}<span class="n">${t.n}</span></span>`).join("")}</div>
+  ${st.kw&&!list.length?'<p class="meta">没有匹配的专题，已按关键词搜题。</p>':""}`;}
+let view="home",F={stage:"初中",book:"",topic:"",type:"",diff:"",kw:"",page:1,count:10};
+let R={stage:"初中",book:"",topic:"",kw:""},P={stage:"初中",book:"",topic:"",kw:"",count:10,baseId:""},
+ A={stage:"初中",book:"",topic:"",type:"选择",diff:2};
+const VIEWS=[["home","首页"],["record","录错题"],["bank","题库"],["paper","组卷"],["grade","批卷"],["wrongbook","错题本"],["add","补充题目"]];
+function dueCount(){return Object.values(store.wrongs).filter(w=>w.status!=="真会"&&w.next<=today()).length;}
+function renderNav(){$("#nav").innerHTML=VIEWS.map(v=>`<button class="${view===v[0]?'on':''}" onclick="go('${v[0]}')">${v[1]}${v[0]==="wrongbook"&&dueCount()?" ("+dueCount()+")":""}</button>`).join("");}
+function go(v){view=v;renderNav();({home:vHome,record:vRecord,bank:vBank,paper:vPaper,grade:vGrade,wrongbook:vWrong,add:vAdd}[v])();window.scrollTo(0,0);}
+function vHome(){const ws=Object.values(store.wrongs);
+ $("#main").innerHTML=`<div class="grid">
+ <div class="tile" onclick="go('record')">录错题<b>${ws.length}</b></div>
+ <div class="tile" onclick="go('bank')">题库<b>${Q.length}</b></div>
+ <div class="tile" onclick="go('paper')">组卷打印<b>${store.papers.length}</b></div>
+ <div class="tile" onclick="go('grade')">批卷<b></b></div>
+ <div class="tile" onclick="go('wrongbook')">今日重做<b>${dueCount()}</b></div>
+ <div class="tile" onclick="go('add')">补充题目<b>${(store.custom||[]).length}</b></div></div>
+`;}
+function stageQs(){return Q.filter(q=>q.stage===F.stage&&!q.off);}
+function filtered(){return stageQs().filter(q=>(!F.book||q.books.includes(F.book))&&
+ (!F.topic||topicsOf(q).includes(F.topic))&&(!F.type||q.type===F.type)&&(!F.diff||q.diff==F.diff)&&kwMatch(q,F.kw));}
+function vBank(){$("#main").innerHTML=`<div class="ctl">${stageBookChips(F,"setF")}
+ <input class="search" type="search" placeholder="搜专题或题目，如：三角形综合 / 折叠 / 浙江" value="${esc(F.kw)}" oninput="F.kw=this.value;F.page=1;renderBankDyn()">
+ <div id="bankDyn"></div></div>`;renderBankDyn();}
+function renderBankDyn(){const list=filtered(),pages=Math.max(1,Math.ceil(list.length/20));
+ F.page=Math.min(Math.max(1,F.page),pages);const page=list.slice((F.page-1)*20,F.page*20);
+ $("#bankDyn").innerHTML=`${topicChips(F,"setF")}
+ <div class="chips"><span class="chip ${!F.type?'on':''}" onclick="setF('type','')">全部题型</span>${uniq(stageQs().map(q=>q.type)).map(t=>
+  `<span class="chip ${F.type===t?'on':''}" onclick="setF('type','${F.type===t?"":t}')">${t}</span>`).join("")}
+ <span class="chip ${!F.diff?'on':''}" onclick="setF('diff','')">全部难度</span>${[1,2,3].map(d=>
+  `<span class="chip ${F.diff==d?'on':''}" onclick="setF('diff','${F.diff==d?"":d}')">${DIFF[d]}</span>`).join("")}</div>
+ <div class="row"><span class="meta">共 ${list.length} 题 · 第 ${F.page}/${pages} 页</span>
+ <span class="chips" style="margin:0">${[10,15,20].map(c=>`<span class="chip ${F.count===c?'on':''}" onclick="F.count=${c};renderBankDyn()">${c}题</span>`).join("")}</span>
+ <button class="btn primary" onclick="makeFilteredPaper()">一键组卷</button></div>
+ ${page.map(qCard).join("")||'<div class="card">没有符合的题目，换个专题或关键词试试。</div>'}
+ <div class="pager"><button class="btn" ${F.page<=1?"disabled":""} onclick="F.page--;renderBankDyn()">上一页</button>
+ <button class="btn" ${F.page>=pages?"disabled":""} onclick="F.page++;renderBankDyn()">下一页</button></div>`;}
+function setF(k,v){F[k]=v;F.page=1;if(k==="stage"){F.book="";F.topic="";}if(k==="book")F.topic="";
+ if(k==="stage"||k==="book")vBank();else renderBankDyn();}
+function uniq(a){return [...new Set(a)].sort();}
+function qCard(q){return `<div class="card">
+ <div class="meta"><span class="badge">${esc(q.books.join(" / "))}</span>${topicsOf(q).slice(0,3).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}<span class="badge">${esc(q.point)}</span>
+ <span class="badge">${esc(q.type)}·${DIFF[q.diff]||""}</span>${q.custom?'<span class="badge">'+(q.scan?"扫描录入":"老师补充")+'</span>':""}
+ ${noFig(q)?'<span class="badge warn">无配图</span>':""}</div>
+ ${q.img?`<img class="imgq" src="${q.img}" alt="扫描题目">`:`<div class="stem">${esc(q.stem)}</div>`}${q.svg?`<div class="fig">${q.svg}</div>`:""}
+ ${q.options&&q.options.length?`<div class="opts">${q.options.map(o=>`<div>${esc(o)}</div>`).join("")}</div>`:""}
+ <div class="meta">${esc(q.src)}</div>
+ <div class="row"><button class="btn" onclick="detail('${q.id}')">答案解析</button>
+ <button class="btn" onclick="addWrong('${q.id}')">加入错题</button>
+ <button class="btn primary" onclick="makePaper('${q.id}')">举一反三组卷</button></div></div>`;}
+function detail(id){const q=byId.get(id);if(!q)return;
+ $("#modalBody").innerHTML=`<div class="row" style="justify-content:space-between"><b>题目详情</b>
+ <button class="btn" onclick="document.querySelector('#modal').style.display='none'">关闭</button></div>${qCard(q)}
+ <div class="ans">答案：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}\n来源：${esc(q.src)}${q.link?"\n出处："+esc(q.link):""}</div>`;
+ $("#modal").style.display="block";}
+$("#modal").onclick=e=>{if(e.target.id==="modal")e.target.style.display="none";};
+function addWrong(id){if(store.wrongs[id]){toast("已在错题本");return;}
+ store.wrongs[id]={qid:id,stage:0,next:addDays(today(),1),status:"待重练",history:[{d:today(),r:"录入"}]};
+ save();renderNav();toast("已加入错题本，明天重做");}
+function scanButtons(dest){return `<div class="scanbig">
+ <button onclick="pickScan('${dest}',true)">📷 拍照扫描</button>
+ <button class="alt" onclick="pickScan('${dest}',false)">🖼 选图片</button></div>
+ <p class="meta">拍试卷或选照片，手指画框选定题目，一页可框多道，不用打字。</p>`;}
+function vRecord(){$("#main").innerHTML=`<h3>录错题</h3>${scanButtons("wrong")}
+ <div class="ctl"><div class="lab">或从题库选：先选册次 / 专题，或直接搜</div>${stageBookChips(R,"setR")}
+ <input class="search" type="search" placeholder="搜专题或题目，如：三角形综合" value="${esc(R.kw)}" oninput="R.kw=this.value;renderRecDyn()">
+ <div id="recDyn"></div></div>`;renderRecDyn();}
+function setR(k,v){R[k]=v;if(k==="stage"){R.book="";R.topic="";}if(k==="book")R.topic="";
+ if(k==="stage"||k==="book")vRecord();else renderRecDyn();}
+function renderRecDyn(){const has=R.kw||R.topic||R.book;
+ const list=has?Q.filter(q=>q.stage===R.stage&&!q.off&&(!R.book||q.books.includes(R.book))&&
+  (!R.topic||topicsOf(q).includes(R.topic))&&kwMatch(q,R.kw)):[] ;
+ $("#recDyn").innerHTML=topicChips(R,"setR")+(has?
+  `<div class="meta">共 ${list.length} 题${list.length>20?"，显示前 20 题，缩小范围或加关键词":""}，点「加入错题」即可。</div>`+
+  (list.slice(0,20).map(qCard).join("")||'<div class="card">没找到，换个专题/关键词，或拍照扫描录入。</div>')
+  :'<p class="meta">选一个册次或专题，或输入关键词，下面直接出题。</p>');}
+function matchSimilar(base,n){const pool=Q.filter(q=>q.id!==base.id&&q.stage===base.stage&&usable(q));
+ const bt=topicsOf(base),score=q=>(q.point===base.point?100:0)+topicsOf(q).filter(t=>bt.includes(t)).length*60+(q.cat===base.cat?40:0)+(q.type===base.type?20:0)-Math.abs(q.diff-base.diff)*3;
+ return pool.sort((a,b)=>score(b)-score(a)||a.diff-b.diff).slice(0,n).sort((a,b)=>a.diff-b.diff);}
+let curPaper=null;
+function makePaper(baseId,count){const base=byId.get(baseId);if(!base)return;count=count||10;
+ const sims=matchSimilar(base,count-1);
+ curPaper={id:"P"+Date.now(),date:today(),baseId:baseId,ids:[baseId].concat(sims.map(q=>q.id)),graded:false};
+ store.papers.unshift(curPaper);store.papers=store.papers.slice(0,50);save();view="paper";renderNav();vPaper();}
+function pickBalanced(pool,count){const a=pool.slice();
+ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+ a.sort((x,y)=>x.diff-y.diff);if(a.length<=count)return a;
+ const out=[],step=a.length/count;for(let i=0;i<count;i++)out.push(a[Math.floor(i*step)]);
+ return out.sort((x,y)=>x.diff-y.diff);}
+function makeTopicPaper(label,pool,count){const usablePool=pool.filter(usable);
+ if(!usablePool.length){toast("这个范围没有可组卷的题（无配图题不进卷）");return;}
+ const picked=pickBalanced(usablePool,count||10);
+ curPaper={id:"P"+Date.now(),date:today(),baseId:"",topic:label,ids:picked.map(q=>q.id),graded:false};
+ store.papers.unshift(curPaper);store.papers=store.papers.slice(0,50);save();view="paper";renderNav();vPaper();
+ toast("已按「"+label+"」组卷 "+picked.length+" 题");}
+function makeFilteredPaper(){makeTopicPaper(F.topic||F.kw||(F.book||F.stage)+"综合",filtered(),F.count);}
+function paperQs(p){return p.ids.map(id=>byId.get(id)).filter(Boolean);}
+function sections(qs){const order=["选择","多选","填空","解答"],
+ names={"选择":"一、选择题","多选":"二、多选题","填空":"三、填空题","解答":"四、解答题"};
+ let n=0;const out=[];
+ for(const t of order){const g=qs.filter(q=>q.type===t);if(!g.length)continue;
+  out.push({title:names[t]+"（每题 "+(t==="解答"?10:5)+" 分）",items:g.map(q=>({q:q,no:++n}))});}
+ const rest=qs.filter(q=>order.indexOf(q.type)<0);
+ if(rest.length)out.push({title:"其他题",items:rest.map(q=>({q:q,no:++n}))});
+ return out;}
+function shortSrc(q){return q.short?"（"+q.short+"）":"";}
+function paperHTML(p,answer){return `<div class="paper"><h1>数学${p.topic?esc(p.topic):"错题举一反三"}${answer?"答案解析":"练习卷"}</h1>
+ <div class="head">姓名：______　班级：______　学号：______　日期：______　得分：______</div>
+ ${sections(paperQs(p)).map(s=>`<h2>${s.title}</h2>`+s.items.map(it=>{const q=it.q;return `
+  <div class="pq">${it.no}. ${q.img?"":esc(q.stem)}${esc(shortSrc(q))}</div>
+  ${q.img?`<img class="imgq" src="${q.img}" alt="扫描题目">`:""}
+  ${q.svg?`<div class="fig">${q.svg}</div>`:""}
+  ${q.options&&q.options.length?`<div class="opts">${q.options.map(o=>`<div>${esc(o)}</div>`).join("")}</div>`:""}
+  ${answer?`<div class="ans">答案：${esc(q.answer||"（未填）")}\n解析：${esc(q.analysis||"")}</div>`
+   :(q.type==="解答"?'<div class="space2"></div>':q.type==="填空"?'<div class="space"></div>':"")}`;}).join("")).join("")}
+ <div class="foot">卷号 ${p.id} · ${p.date}</div></div>`;}
+function vPaper(){if(!curPaper&&store.papers.length)curPaper=store.papers[0];
+ $("#main").innerHTML=`<h3>组卷</h3>
+ <div class="card"><b>按专题组卷</b><div class="ctl">${stageBookChips(P,"setP")}
+ <input class="search" type="search" placeholder="搜专题，如：三角形综合 / 动点" value="${esc(P.kw)}" oninput="P.kw=this.value;renderPaperDyn()">
+ <div id="paperDyn"></div></div></div>
+ <div class="card"><b>按错题举一反三</b><div id="wrongPick"></div></div>
+ ${curPaper?`<div class="row noprint"><button class="btn primary" onclick="exportPDF(false)">导出试卷 PDF</button>
+ <button class="btn primary" onclick="exportPDF(true)">导出答案解析 PDF</button>
+ <button class="btn" onclick="window.print()">浏览器打印</button>
+ <button class="btn" onclick="go('grade')">去批卷</button></div><div id="paperBox">${paperHTML(curPaper,false)}</div>`:""}`;
+ renderPaperDyn();renderWrongPick();}
+function setP(k,v){P[k]=v;if(k==="stage"){P.book="";P.topic="";}if(k==="book")P.topic="";
+ if(k==="stage"||k==="book")vPaper();else renderPaperDyn();}
+function paperPool(){return Q.filter(q=>q.stage===P.stage&&!q.off&&(!P.book||q.books.includes(P.book))&&
+ (!P.topic||topicsOf(q).includes(P.topic))&&kwMatch(q,P.kw));}
+function renderPaperDyn(){const n=paperPool().filter(usable).length;
+ $("#paperDyn").innerHTML=topicChips(P,"setP")+`
+ <div class="row"><span class="meta">可组卷 ${n} 题</span>
+ <span class="chips" style="margin:0">${[10,15,20].map(c=>`<span class="chip ${P.count===c?'on':''}" onclick="P.count=${c};renderPaperDyn()">${c}题</span>`).join("")}</span>
+ <button class="btn primary" onclick="makeTopicPaper(P.topic||P.kw||(P.book||P.stage)+'综合',paperPool(),P.count)">生成练习卷</button></div>`;}
+function renderWrongPick(){const ws=Object.keys(store.wrongs).filter(id=>byId.get(id));
+ if(P.baseId&&!ws.includes(P.baseId))P.baseId="";
+ $("#wrongPick").innerHTML=ws.length?`<div class="chips">${ws.map(id=>{const q=byId.get(id);
+   return `<span class="chip ${P.baseId===id?'on':''}" onclick="P.baseId='${id}';renderWrongPick()">${esc(topicsOf(q)[0]||q.point)}：${q.img?"扫描题":esc(q.stem.slice(0,18))+"…"}</span>`;}).join("")}</div>
+  <div class="row"><span class="chips" style="margin:0">${[10,15,20].map(c=>`<span class="chip ${P.count===c?'on':''}" onclick="P.count=${c};renderWrongPick()">${c}题</span>`).join("")}</span>
+  <button class="btn primary" onclick="genFromSel()">生成练习卷</button></div>`
+  :'<p class="meta">还没有错题，先去题库或录错题里加一道；也可以直接按上面专题组卷。</p>';}
+function genFromSel(){if(!P.baseId){toast("先点选一道错题");return;}makePaper(P.baseId,P.count);}
+/* PDF 导出：画布渲染成图嵌入 PDF，任何阅读器打开中文都不乱码 */
+function loadImg(src){return new Promise(res=>{const img=new Image();
+ img.onload=()=>res(img);img.onerror=()=>res(null);img.src=src;});}
+function svgImage(svg){return new Promise(res=>{const img=new Image();
+ img.onload=()=>res(img);img.onerror=()=>res(null);
+ img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);});}
+function wrapText(ctx,text,maxW){const lines=[];
+ for(const para of String(text).split("\n")){let line="";
+  for(const ch of para){if(ctx.measureText(line+ch).width>maxW&&line){lines.push(line);line=ch;}else line+=ch;}
+  lines.push(line);}return lines;}
+async function exportPDF(answer){if(!curPaper)return;toast("正在生成 PDF…");
+ try{
+ const W=1240,H=1754,M=90,CW=W-2*M,pages=[];let cv,ctx,y;
+ const newPage=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;ctx=cv.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);ctx.fillStyle="#000";y=M;pages.push(cv);};
+ const need=h=>{if(y+h>H-M)newPage();};
+ const font=s=>s+'px "Songti SC","SimSun","Noto Serif CJK SC",serif';
+ const text=(t,size,bold,align)=>{ctx.font=(bold?"bold ":"")+font(size);ctx.fillStyle="#000";
+  for(const ln of wrapText(ctx,t,CW)){need(size*1.55);
+   ctx.fillText(ln,align==="c"?(W-ctx.measureText(ln).width)/2:M,y+size);y+=size*1.55;}};
+ newPage();
+ text("数学错题举一反三"+(answer?"答案解析":"练习卷"),40,true,"c");y+=8;
+ text("姓名：______　班级：______　学号：______　日期：______　得分：______",27,false,"c");y+=16;
+ for(const s of sections(paperQs(curPaper))){y+=12;text(s.title,31,true);
+  for(const it of s.items){const q=it.q;text(it.no+". "+(q.img?"":q.stem)+shortSrc(q),29);
+   if(q.img){const img=await loadImg(q.img);
+    if(img&&img.width){let w=Math.min(CW,img.width*1.6),h=w*img.height/img.width;
+     if(h>1050){h=1050;w=h*img.width/img.height;}
+     need(h+10);ctx.drawImage(img,M,y,w,h);y+=h+10;}}
+   if(q.svg){const img=await svgImage(q.svg);
+    if(img&&img.width){const w=Math.min(640,CW),h=w*img.height/img.width;
+     need(h+10);ctx.drawImage(img,M,y,w,h);y+=h+10;}}
+   if(q.options&&q.options.length){ctx.font=font(29);
+    if(q.options.every(o=>ctx.measureText(o).width<CW/2-20)){
+     for(let i=0;i<q.options.length;i+=2){need(45);ctx.fillStyle="#000";
+      ctx.fillText(q.options[i],M,y+29);
+      if(q.options[i+1])ctx.fillText(q.options[i+1],M+CW/2,y+29);y+=45;}}
+    else q.options.forEach(o=>text(o,29));}
+   if(answer){text("答案："+(q.answer||"（未填）"),27,true);if(q.analysis)text("解析："+q.analysis,27);}
+   else if(q.type==="解答"){need(300);y+=300;}
+   else if(q.type==="填空"){need(60);y+=60;}
+   y+=14;}}
+ text("卷号 "+curPaper.id+" · "+curPaper.date,21,false,"c");
+ const jpegs=[];
+ for(const p of pages){const b=await new Promise(r=>p.toBlob(r,"image/jpeg",0.88));
+  jpegs.push(new Uint8Array(await b.arrayBuffer()));}
+ const pdf=buildPDF(jpegs,W,H);
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([pdf],{type:"application/pdf"}));
+ a.download=(answer?"答案解析-":"练习卷-")+curPaper.id+".pdf";
+ a.textContent="点这里保存 PDF";a.className="btn primary";
+ a.style.display="inline-block";a.style.margin="10px 0";
+ const box=$("#paperBox");box.parentNode.insertBefore(a,box);
+ toast("PDF 已生成，点保存链接下载");
+ }catch(e){toast("PDF 生成失败："+e.message);}}
+function buildPDF(jpegs,W,H){const enc=new TextEncoder();const parts=[],offsets=[];let off=0;
+ const push=x=>{const b=typeof x==="string"?enc.encode(x):x;parts.push(b);off+=b.length;};
+ push("%PDF-1.4\n");const n=jpegs.length,pageIds=[],imgIds=[];
+ for(let i=0;i<n;i++){pageIds.push(3+i*2);imgIds.push(4+i*2);}
+ const obj=(id,body)=>{offsets[id]=off;push(id+" 0 obj\n");push(body);push("\nendobj\n");};
+ obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+ obj(2,"<< /Type /Pages /Kids ["+pageIds.map(i=>i+" 0 R").join(" ")+"] /Count "+n+" >>");
+ jpegs.forEach((jpg,i)=>{const pid=pageIds[i],iid=imgIds[i];
+  obj(pid,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im"+i+" "+iid+" 0 R >> >> /Contents "+(100+i)+" 0 R >>");
+  offsets[iid]=off;
+  push(iid+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+
+   " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpg.length+" >>\nstream\n");
+  push(jpg);push("\nendstream\nendobj\n");});
+ jpegs.forEach((jpg,i)=>{const s="q 595 0 0 842 0 0 cm /Im"+i+" Do Q";
+  obj(100+i,"<< /Length "+s.length+" >>\nstream\n"+s+"\nendstream");});
+ const xref=off,total=100+n;
+ push("xref\n0 "+total+"\n0000000000 65535 f \n");
+ for(let i=1;i<total;i++)push(String(offsets[i]||0).padStart(10,"0")+" 00000 n \n");
+ push("trailer\n<< /Size "+total+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+ const out=new Uint8Array(off);let p=0;
+ for(const b of parts){out.set(b,p);p+=b.length;}return out;}
+let gradeCauses=[];
+function setCause(i,c){gradeCauses[i]=c;
+ document.querySelectorAll("[data-cause=\""+i+"\"]").forEach(e=>e.classList.toggle("on",e.dataset.val===c));}
+function vGrade(){const p=curPaper||store.papers[0];
+ if(!p){$("#main").innerHTML="<h3>批卷</h3><p class='meta'>还没有试卷，先去组卷。</p>";return;}
+ curPaper=p;const qs=paperQs(p);gradeCauses=qs.map(()=>CAUSES[0]);
+ $("#main").innerHTML=`<h3>批卷 ${p.id}</h3><p class="meta">逐题标对错，错题选错因，提交后自动更新间隔重做。</p>
+ ${qs.map((q,i)=>`<div class="card"><div class="stem">${i+1}. ${q.img?"":esc(q.stem)}</div>
+ ${q.img?`<img class="imgq" src="${q.img}" alt="扫描题目">`:""}
+ <div class="meta">答案：${esc(q.answer||"（未填）")}</div>
+ <div class="row"><label><input type="radio" name="g${i}" value="1"> 对</label>
+ <label><input type="radio" name="g${i}" value="0"> 错</label>
+ <span class="chips" style="margin:0">${CAUSES.map(c=>`<span class="chip ${c===CAUSES[0]?'on':''}" data-cause="${i}" data-val="${c}" onclick="setCause(${i},'${c}')">${c}</span>`).join("")}</span></div></div>`).join("")}
+ <button class="btn primary" onclick="submitGrade()">提交批卷</button>`;}
+function submitGrade(){const p=curPaper,qs=paperQs(p);let allRight=true,marked=0;const causes=[];
+ qs.forEach((q,i)=>{const r=document.querySelector("input[name=g"+i+"]:checked");if(!r)return;marked++;
+  if(r.value==="0"){allRight=false;causes.push(gradeCauses[i]||CAUSES[0]);}});
+ if(marked<qs.length){toast("还有题没标");return;}
+ const w=store.wrongs[p.baseId];
+ if(w){if(allRight){w.stage=Math.min(w.stage+1,4);
+    if(w.stage>=4){w.status="真会";w.next="9999-12-31";}
+    else{w.status="间隔重做中";w.next=addDays(today(),INTERVALS[w.stage]);}
+    w.history.push({d:today(),r:"全对，进第"+w.stage+"轮"});}
+  else{w.stage=Math.max(0,w.stage-1);w.status="待重练";w.next=addDays(today(),1);
+    w.history.push({d:today(),r:"有错（"+causes.join("、")+"），退一轮"});}}
+ p.graded=true;save();renderNav();
+ toast(allRight?"全对，已推进一轮":"有错，已退一轮，明天重做");go("wrongbook");}
+function vWrong(){const ws=Object.values(store.wrongs).sort((a,b)=>a.next<b.next?-1:1);
+ $("#main").innerHTML="<h3>错题本（不清零）</h3>"+(ws.length?ws.map(w=>{const q=byId.get(w.qid);if(!q)return"";
+  return `<div class="card"><div class="meta">${topicsOf(q).slice(0,2).map(t=>`<span class="badge">${esc(t)}</span>`).join("")}<span class="badge">${esc(q.point)}</span>
+  <span class="badge">${w.status}</span><span class="badge">第 ${w.stage}/4 轮</span>
+  <span class="badge ${w.next<=today()&&w.status!=="真会"?"warn":""}">下次重做 ${w.next==="9999-12-31"?"—":w.next}</span></div>
+  ${q.img?`<img class="imgq" src="${q.img}" alt="扫描题目">`:`<div class="stem">${esc(q.stem)}</div>`}
+  <div class="meta">${w.history.map(h=>h.d+" "+h.r).join("；")}</div>
+  <div class="row"><button class="btn primary" onclick="makePaper('${q.id}')">重做组卷</button>
+  <button class="btn" onclick="detail('${q.id}')">答案解析</button></div></div>`;}).join("")
+  :'<p class="meta">还没有错题。</p>');}
+function vAdd(){if(!A.book)A.book=booksOf(A.stage)[0];
+ $("#main").innerHTML=`<h3>补充题目</h3>${scanButtons("bank")}
+ <div class="card"><b>打字录入（次选）</b>
+ <div class="ctl"><div class="lab">册次 / 专题（单选，批量粘贴共用同一选择）</div>${stageBookChips(A,"setA")}
+ <div id="addTopics"></div>
+ <div class="chips">${["选择","填空","解答","多选"].map(t=>`<span class="chip ${A.type===t?'on':''}" onclick="A.type='${t}';vAdd()">${t}</span>`).join("")}
+ ${[1,2,3].map(d=>`<span class="chip ${A.diff===d?'on':''}" onclick="A.diff=${d};vAdd()">${DIFF[d]}</span>`).join("")}</div></div>
+ <input id="aPoint" placeholder="细知识点（可不填，默认用专题名）" style="width:100%;margin:6px 0">
+ <textarea id="aStem" rows="3" placeholder="题干"></textarea>
+ <textarea id="aOpts" rows="2" placeholder="选项，每行一个（选择题填）"></textarea>
+ <div class="filters"><input id="aAns" placeholder="答案" style="flex:1"><input id="aSrc" placeholder="来源简标 如 浙江·镇海"></div>
+ <textarea id="aAna" rows="2" placeholder="解析"></textarea>
+ <div class="row"><button class="btn primary" onclick="addCustom()">保存题目</button></div></div>
+ <div class="card"><b>批量粘贴</b><p class="meta">每题一段，段间空行；第一行题干，选项行以 A. B. C. D. 开头，答案行写「答案：X」，解析行写「解析：…」。册次/专题用上方选择。</p>
+ <textarea id="batch" rows="8" placeholder="题干…&#10;A. …&#10;B. …&#10;C. …&#10;D. …&#10;答案：A&#10;解析：…"></textarea>
+ <div class="row"><button class="btn primary" onclick="addBatch()">批量导入</button></div></div>
+ <div class="card"><b>我的题库</b><div class="meta">已补充 ${(store.custom||[]).length} 题，参与筛选与组卷。</div>
+ ${(store.custom||[]).map(qCard).join("")}</div>`;
+ $("#addTopics").innerHTML=topicChips(A,"setA");}
+function setA(k,v){A[k]=v;if(k==="stage"){A.book=booksOf(A.stage)[0];A.topic="";}vAdd();}
+function saveCustom(q){store.custom=store.custom||[];store.custom.unshift(q);save();loadData();}
+function addCustom(){const stem=$("#aStem").value.trim();if(!stem){toast("题干不能为空");return;}
+ if(!A.topic){toast("先点选一个专题");return;}
+ saveCustom({id:"C"+Date.now(),stage:A.stage,books:[A.book||booksOf(A.stage)[0]],
+  cat:topicCat(A.topic,A.stage),point:$("#aPoint").value.trim()||A.topic,type:A.type,
+  diff:A.diff,stem:stem,
+  options:$("#aOpts").value.split("\n").map(s=>s.trim()).filter(Boolean),
+  answer:$("#aAns").value.trim(),analysis:$("#aAna").value.trim(),
+  src:"老师补充",short:$("#aSrc").value.trim(),prov:"",link:"",custom:true});
+ toast("已保存");vAdd();}
+function addBatch(){if(!A.topic){toast("先点选一个专题");return;}
+ const blocks=$("#batch").value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+ let n=0;for(const b of blocks){const lines=b.split("\n").map(s=>s.trim()).filter(Boolean);if(!lines.length)continue;
+  const opts=lines.filter(l=>/^[A-D][.、]/.test(l));
+  const ans=(lines.find(l=>l.indexOf("答案")===0)||"").replace(/^答案[:：]?\s*/,"");
+  const ana=(lines.find(l=>l.indexOf("解析")===0)||"").replace(/^解析[:：]?\s*/,"");
+  saveCustom({id:"C"+Date.now()+"_"+n,stage:A.stage,books:[A.book||booksOf(A.stage)[0]],
+   cat:topicCat(A.topic,A.stage),point:A.topic,
+   type:opts.length?"选择":"解答",diff:A.diff,stem:lines[0],options:opts,answer:ans,analysis:ana,
+   src:"老师补充",short:"",prov:"",link:"",custom:true});n++;}
+ toast("导入 "+n+" 题");vAdd();}
+
+/* ===== 扫描框选录入（类扫描王：拍照/选图→手指画框→裁图保存） ===== */
+let SC=null;
+function pickScan(dest,camera){const inp=$(camera?"#scanCam":"#scanFile");
+ inp.value="";inp.onchange=()=>{if(inp.files&&inp.files[0])openScan(inp.files[0],dest);};inp.click();}
+function openScan(file,dest){const url=URL.createObjectURL(file);const img=new Image();
+ img.onload=()=>{SC={src:img,rot:0,boxes:[],sel:-1,dest:dest,mode:"draw",scale:1,ox:0,oy:0,drag:null};
+  buildScanCanvas();$("#scanUI").style.display="flex";scanFit();renderBoxes();};
+ img.onerror=()=>toast("图片打不开，换一张试试");img.src=url;}
+function buildScanCanvas(){const img=SC.src,rot=SC.rot%180!==0;
+ const maxD=2200,k=Math.min(1,maxD/Math.max(img.width,img.height));
+ const w=Math.round(img.width*k),h=Math.round(img.height*k);
+ const cv=document.createElement("canvas");cv.width=rot?h:w;cv.height=rot?w:h;
+ const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.translate(cv.width/2,cv.height/2);ctx.rotate(SC.rot*Math.PI/180);
+ ctx.drawImage(img,-w/2,-h/2,w,h);SC.cv=cv;
+ $("#scanImg").src=cv.toDataURL("image/jpeg",0.88);}
+function scanFit(){const st=$("#scanStage"),W=st.clientWidth||360,H=st.clientHeight||480;
+ SC.scale=Math.min(W/SC.cv.width,H/SC.cv.height);
+ SC.ox=(W-SC.cv.width*SC.scale)/2;SC.oy=(H-SC.cv.height*SC.scale)/2;applyScanTransform();}
+function applyScanTransform(){const im=$("#scanImg");
+ im.style.width=SC.cv.width+"px";im.style.height=SC.cv.height+"px";
+ im.style.transform="translate("+SC.ox+"px,"+SC.oy+"px) scale("+SC.scale+")";positionBoxes();}
+function scanZoom(f){const st=$("#scanStage"),cx=(st.clientWidth||360)/2,cy=(st.clientHeight||480)/2;
+ const ns=Math.min(4,Math.max(0.05,SC.scale*f)),r=ns/SC.scale;
+ SC.ox=cx-(cx-SC.ox)*r;SC.oy=cy-(cy-SC.oy)*r;SC.scale=ns;applyScanTransform();}
+function scanRotate(){SC.rot=(SC.rot+90)%360;SC.boxes=[];buildScanCanvas();scanFit();renderBoxes();
+ toast("已旋转，重新画框");}
+function scanToggleMode(){SC.mode=SC.mode==="draw"?"pan":"draw";
+ $("#scanModeBtn").textContent=SC.mode==="draw"?"移动图片":"框选题目";
+ $("#scanHint").textContent=SC.mode==="draw"?"手指拖动画框，框住一道题；可连续框多道。拖框内移动，拖右下角圆点缩放，点 × 删除。":"拖动移动图片，双指捏合缩放；点「框选题目」回去画框。";}
+function scanClearBoxes(){SC.boxes=[];renderBoxes();}
+function closeScan(){$("#scanUI").style.display="none";SC=null;}
+function boxFromDrag(x0,y0,x1,y1){return{x:Math.min(x0,x1),y:Math.min(y0,y1),
+ w:Math.abs(x1-x0),h:Math.abs(y1-y0)};}
+function clampBox(b,W,H){b.w=Math.max(24,Math.min(b.w,W));b.h=Math.max(24,Math.min(b.h,H));
+ b.x=Math.max(0,Math.min(b.x,W-b.w));b.y=Math.max(0,Math.min(b.y,H-b.h));return b;}
+function renderBoxes(){const st=$("#scanStage");
+ st.querySelectorAll(".sbox").forEach(e=>e.remove());
+ SC.boxes.forEach((b,i)=>{const d=document.createElement("div");d.className="sbox";d.dataset.i=i;
+  d.innerHTML='<span class="num">题'+(i+1)+'</span><button class="del" data-del="'+i+'">×</button><span class="hdl" data-hdl="'+i+'"></span>';
+  st.appendChild(d);});
+ positionBoxes();
+ $("#scanDoneBtn").textContent="完成（"+SC.boxes.length+"）";}
+function positionBoxes(){if(!SC)return;const st=$("#scanStage");
+ st.querySelectorAll(".sbox").forEach(d=>{const b=SC.boxes[+d.dataset.i];if(!b)return;
+  d.style.left=(SC.ox+b.x*SC.scale)+"px";d.style.top=(SC.oy+b.y*SC.scale)+"px";
+  d.style.width=(b.w*SC.scale)+"px";d.style.height=(b.h*SC.scale)+"px";});}
+function stagePos(e){const r=$("#scanStage").getBoundingClientRect();
+ return{x:e.clientX-r.left,y:e.clientY-r.top};}
+function toImg(p){return{x:(p.x-SC.ox)/SC.scale,y:(p.y-SC.oy)/SC.scale};}
+(function bindScan(){const st=$("#scanStage");let pointers=new Map(),pinch=null;
+ st.addEventListener("pointerdown",e=>{if(!SC)return;e.preventDefault();
+  st.setPointerCapture&&st.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,stagePos(e));
+  if(pointers.size===2){const ps=[...pointers.values()];
+   pinch={d:Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y),scale:SC.scale,ox:SC.ox,oy:SC.oy,
+    cx:(ps[0].x+ps[1].x)/2,cy:(ps[0].y+ps[1].y)/2};SC.drag=null;return;}
+  const p=stagePos(e),ip=toImg(p);
+  if(e.target.dataset&&e.target.dataset.del!=null){
+   SC.boxes.splice(+e.target.dataset.del,1);renderBoxes();return;}
+  if(e.target.dataset&&e.target.dataset.hdl!=null){
+   SC.drag={kind:"resize",i:+e.target.dataset.hdl};return;}
+  if(SC.mode==="pan"){SC.drag={kind:"pan",x0:p.x,y0:p.y,ox:SC.ox,oy:SC.oy};return;}
+  for(let i=SC.boxes.length-1;i>=0;i--){const b=SC.boxes[i];
+   if(ip.x>=b.x&&ip.x<=b.x+b.w&&ip.y>=b.y&&ip.y<=b.y+b.h){
+    SC.drag={kind:"move",i:i,dx:ip.x-b.x,dy:ip.y-b.y};SC.sel=i;return;}}
+  SC.drag={kind:"new",x0:ip.x,y0:ip.y};
+  SC.boxes.push({x:ip.x,y:ip.y,w:1,h:1});SC.sel=SC.boxes.length-1;renderBoxes();});
+ st.addEventListener("pointermove",e=>{if(!SC)return;
+  if(pointers.has(e.pointerId))pointers.set(e.pointerId,stagePos(e));
+  if(pinch&&pointers.size===2){const ps=[...pointers.values()];
+   const d=Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y);
+   const ns=Math.min(4,Math.max(0.05,pinch.scale*d/Math.max(1,pinch.d))),r=ns/pinch.scale;
+   SC.scale=ns;SC.ox=pinch.cx-(pinch.cx-pinch.ox)*r;SC.oy=pinch.cy-(pinch.cy-pinch.oy)*r;
+   applyScanTransform();return;}
+  if(!SC.drag)return;e.preventDefault();
+  const p=stagePos(e),ip=toImg(p),d=SC.drag,W=SC.cv.width,H=SC.cv.height;
+  if(d.kind==="pan"){SC.ox=d.ox+(p.x-d.x0);SC.oy=d.oy+(p.y-d.y0);applyScanTransform();}
+  else if(d.kind==="new"){SC.boxes[SC.sel]=clampBox(boxFromDrag(d.x0,d.y0,ip.x,ip.y),W,H);positionBoxes();}
+  else if(d.kind==="move"){const b=SC.boxes[d.i];b.x=ip.x-d.dx;b.y=ip.y-d.dy;clampBox(b,W,H);positionBoxes();}
+  else if(d.kind==="resize"){const b=SC.boxes[d.i];b.w=ip.x-b.x;b.h=ip.y-b.y;clampBox(b,W,H);positionBoxes();}});
+ const end=e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinch=null;
+  if(!SC||!SC.drag)return;
+  if(SC.drag.kind==="new"){const b=SC.boxes[SC.sel];
+   if(!b||b.w*SC.scale<36||b.h*SC.scale<36){SC.boxes.splice(SC.sel,1);toast("框太小，拖大一点框住整道题");}}
+  SC.drag=null;renderBoxes();};
+ st.addEventListener("pointerup",end);st.addEventListener("pointercancel",end);})();
+function cropDataURL(b){const pad=8;
+ const x=Math.max(0,Math.round(b.x-pad)),y=Math.max(0,Math.round(b.y-pad));
+ const w=Math.min(SC.cv.width-x,Math.round(b.w+pad*2)),h=Math.min(SC.cv.height-y,Math.round(b.h+pad*2));
+ const k=Math.min(1,1000/w),cv=document.createElement("canvas");
+ cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+ const ctx=cv.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height);
+ ctx.drawImage(SC.cv,x,y,w,h,0,0,cv.width,cv.height);
+ return cv.toDataURL("image/jpeg",0.72);}
+function lsUsedMB(){let n=0;try{for(let i=0;i<localStorage.length;i++){
+ const k=localStorage.key(i);n+=(k.length+(localStorage.getItem(k)||"").length)*2;}}catch(e){}
+ return (n/1048576).toFixed(2);}
+function scanLast(){try{return JSON.parse(localStorage.getItem("cuoti_scan_last")||"{}");}catch(e){return{};}}
+function scanFinish(){if(!SC||!SC.boxes.length){toast("先画框选定题目");return;}
+ const last=scanLast(),stage=last.stage||"初中";
+ let topic=last.topic||"";
+ if(!topic&&last.point)topic=topicsOf({id:"_last",stage:stage,cat:last.cat||"",point:last.point,stem:"",type:last.type||"解答",diff:2})[0]||"";
+ SC.sel={stage:stage,book:(last.book&&booksOf(stage).includes(last.book))?last.book:booksOf(stage)[0],
+  topic:topic,type:last.type||"选择",kw:""};
+ SC.items=SC.boxes.map(b=>({img:cropDataURL(b),dest:SC.dest,answer:""}));
+ $("#scanSheetBody").innerHTML=`<h3>保存 ${SC.items.length} 道扫描题</h3>
+ <div class="ctl"><div class="lab">册次 / 专题（单选，记住上次选择）</div><div id="scanCtl"></div>
+ <input class="search" type="search" placeholder="搜专题，如：三角形综合 / 折叠" oninput="SC.sel.kw=this.value;renderScanTopics()">
+ <div id="scanTopics"></div>
+ <input id="sPointText" placeholder="细知识点（可不填，默认用专题名）" style="width:100%;margin:6px 0"></div>
+ <p class="meta">点选册次和专题即可，不用打字；举一反三按专题从真题库配同类题。答案可不填。文字识别（OCR）正式版接入。</p>
+ ${SC.items.map((it,i)=>`<div class="card"><img class="imgq" src="${it.img}" alt="题${i+1}">
+  <div class="row"><span class="desttog">
+   <button id="destW${i}" class="${it.dest==="wrong"?"on":""}" onclick="scanDest(${i},'wrong')">存为错题</button>
+   <button id="destB${i}" class="${it.dest==="bank"?"on":""}" onclick="scanDest(${i},'bank')">存入我的题库</button></span>
+  <input id="sAns${i}" placeholder="答案（可不填）" style="flex:1;min-width:120px"></div></div>`).join("")}
+ <p class="meta">图片压缩后存本机浏览器，已用约 ${lsUsedMB()} MB（上限约 5 MB，存满请删旧题或换设备）。</p>
+ <div class="row"><button class="btn primary" onclick="scanSave()">保存</button>
+ <button class="btn" onclick="document.querySelector('#scanSheet').style.display='none'">返回框选</button></div>`;
+ $("#scanSheet").style.display="block";renderScanCtl();}
+function renderScanCtl(){$("#scanCtl").innerHTML=stageBookChips(SC.sel,"setScanSel")+
+ `<div class="chips">${["选择","填空","解答","多选"].map(t=>`<span class="chip ${SC.sel.type===t?'on':''}" onclick="setScanSel('type','${t}')">${t}</span>`).join("")}</div>`;
+ renderScanTopics();}
+function renderScanTopics(){$("#scanTopics").innerHTML=topicChips(SC.sel,"setScanSel");}
+function setScanSel(k,v){SC.sel[k]=v;if(k==="stage"){SC.sel.book=booksOf(SC.sel.stage)[0];SC.sel.topic="";}
+ if(k==="book")SC.sel.topic="";renderScanCtl();}
+function scanDest(i,d){SC.items[i].dest=d;
+ $("#destW"+i).className=d==="wrong"?"on":"";$("#destB"+i).className=d==="bank"?"on":"";}
+function scanSave(){const sel=SC.sel;
+ if(!sel.topic){toast("先点选一个专题");return;}
+ const cat=topicCat(sel.topic,sel.stage),point=($("#sPointText").value||"").trim()||sel.topic;
+ try{localStorage.setItem("cuoti_scan_last",JSON.stringify({stage:sel.stage,book:sel.book,topic:sel.topic,cat:cat,point:point,type:sel.type}));}catch(e){}
+ let nWrong=0,nBank=0;
+ SC.items.forEach((it,i)=>{const id="S"+Date.now()+"_"+i;
+  saveCustom({id:id,stage:sel.stage,books:[sel.book],cat:cat,point:point,type:sel.type,diff:2,stem:"",
+   options:[],answer:($("#sAns"+i).value||"").trim(),analysis:"",src:"扫描录入",short:"扫描",
+   prov:"",link:"",custom:true,scan:true,img:it.img});
+  if(it.dest==="wrong"){store.wrongs[id]={qid:id,stage:0,next:addDays(today(),1),
+    status:"待重练",history:[{d:today(),r:"扫描录入"}]};nWrong++;}else nBank++;});
+ save();loadData();renderNav();
+ $("#scanSheet").style.display="none";closeScan();
+ toast("已保存：错题 "+nWrong+" 道，我的题库 "+nBank+" 道");
+ go(nWrong?"wrongbook":"add");}
+
+loadData();go("home");
+</script></body></html>
